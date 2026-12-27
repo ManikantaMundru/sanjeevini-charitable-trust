@@ -1,0 +1,134 @@
+// The hosting gateway supplies the identity. Never trust identity from the browser body.
+export function isEditor(user, env) {
+  return Boolean(user?.userId && user.email && env.TRUST_EDITOR_EMAIL &&
+    user.email.trim().toLowerCase() === env.TRUST_EDITOR_EMAIL.trim().toLowerCase());
+}
+const publishedKey = 'site/published.json';
+const defaults = { revision: 'initial', data: null };
+const privateHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
+const json = (data, status = 200) => Response.json(data, { status, headers: privateHeaders });
+const problem = (error, status = 400) => json({ error }, status);
+const formats = {pdf:'application/pdf', jpg:'image/jpeg', png:'image/png', webp:'image/webp'};
+const uploadName = /^\/api\/files\/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
+const clean = (s, max = 150, min = 1) => typeof s === 'string' && s.trim().length >= min && s.length <= max;
+const image = s => clean(s) && (/^[a-z0-9_-]+$/.test(s) || (uploadName.test(s) && !s.endsWith('.pdf')));
+function valid(data) {
+  const list = (k, check, min=0, max=100) => Array.isArray(data[k]) && data[k].length >= min &&
+    data[k].length <= max && data[k].every(item => item && check(item));
+  const pair = a => Array.isArray(a) && a.length === 2;
+  const sample = a => typeof a.sample === 'boolean';
+  return data && list('profile', a => ['welcome','heading','emphasis','intro','about','contact','appeal'].every(k=>clean(a[k],900)) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email) && /^[+0-9 ()-]{8,25}$/.test(a.phone),1,1)
+    && list('trustees', a=>image(a.image)&&clean(a.name)&&clean(a.role)&&/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(a.email),1,30)
+    && list('programmes',a=>clean(a.title,70)&&clean(a.text,450)&&clean(a.action,60),3,3)
+    && clean(data.statisticsNote, 300) &&
+    list('statistics', a => pair(a) && clean(a[0],15) && clean(a[1],40),1,6) &&
+    list('locations', a => clean(a.title) && clean(a.text,900) && clean(a.city,50) && sample(a) && [a.x,a.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100),1,80) &&
+    list('stories', a => image(a.image) && clean(a.title,50) && clean(a.emphasis,50) && clean(a.description,320),1,12) &&
+    list('photos', a => pair(a) && image(a[0]) && clean(a[1],200),0,500) &&
+    list('documents', a => clean(a.title) && clean(a.description,360) &&
+      ['Registration','Reports','Policies'].includes(a.category) &&
+      (a.file === '' || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
+    list('quotes', a => clean(a.name) && clean(a.role) && clean(a.source) && clean(a.quote,600)) &&
+    list('events', a => sample(a) && clean(a.title) && clean(a.location) && clean(a.details,700) &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(a.date) && Number.isFinite(Date.parse(a.date + ':00+05:30'))) &&
+    list('posts', a => ['Blog','Event highlights'].includes(a.category) && typeof a.sample === 'boolean' &&
+      clean(a.title) && clean(a.intro,400) && image(a.image) && Array.isArray(a.body) &&
+      a.body.length > 0 && a.body.every(t=>clean(t,6000)));
+}
+async function current(bucket, key=publishedKey) {
+  const entry = await bucket.get(key);
+  return entry ? { revision:entry.etag, data:await entry.json() } : defaults;
+}
+function linked(data, path) {
+  return !!data && (data.trustees.some(t=>t.image === path) || data.documents.some(d=>d.file === path) ||
+    data.stories.some(p=>p.image === path) || data.posts.some(p=>p.image === path) || data.photos.some(p=>p[0] === path));
+}
+async function upload(request, bucket) {
+  const limit = 10 * 1024 * 1024;
+  if (Number(request.headers.get('content-length')) > limit) return problem('File exceeds 10 MB.',413);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > limit) return problem('File exceeds 10 MB.',413);
+  const tag = new TextDecoder().decode(bytes.slice(0,12));
+  const ext = tag.startsWith('%PDF-') ? 'pdf' :
+    bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'jpg' :
+    bytes[0] === 137 && tag.slice(1,4) === 'PNG' ? 'png' :
+    tag.startsWith('RIFF') && tag.endsWith('WEBP') ? 'webp' : null;
+  if (!ext || request.headers.get('content-type') !== formats[ext]) return problem('Choose a valid PDF, JPEG, PNG or WebP file.');
+  const key = crypto.randomUUID() + '.' + ext;
+  await bucket.put('media/'+key, bytes, {httpMetadata:{contentType:formats[ext]}});
+  return json({path:'/api/files/'+key},201);
+}
+async function submit(request, bucket) {
+  if (Number(request.headers.get('content-length')) > 8192) return problem('Please shorten your message.',413);
+  const body = await request.json();
+  if (!body || !clean(body.name,80) || !clean(body.email,180) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
+    || !clean(body.subject,200) || !clean(body.message,1500) || body.website) return problem('Check your name, email, subject and message.');
+  const id = String(9999999999999 - Date.now()) + '-' + crypto.randomUUID();
+  const entry = {id,name:body.name.trim(),email:body.email.trim(),subject:body.subject.trim(),
+    message:body.message.trim(),created:new Date().toISOString(),done:false};
+  await bucket.put('inbox/'+id, JSON.stringify(entry));
+  return json({received:true},201);
+}
+export async function handle(request, env, user) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const { method } = request;
+  const bucket = env.BUCKET;
+  const editor = isEditor(user,env);
+  if (!bucket) return problem('Storage is unavailable. Please try again later.',503);
+  if (method !== 'GET' && (request.headers.get('x-trust-request') !== '1' ||
+      (request.headers.has('origin') && request.headers.get('origin') !== url.origin))) return problem('Reload the site and try again.',403);
+  try {
+    if (path === '/api/content' && method === 'GET') return json(await current(bucket));
+    if (path === '/api/enquiries' && method === 'POST') return await submit(request,bucket);
+    if (uploadName.test(path) && method === 'GET') {
+      if (!editor && !linked((await current(bucket)).data,path)) return problem('File not available.',404);
+      const file = await bucket.get('media/'+path.split('/').pop());
+      if (!file) return problem('File not found.',404);
+      const ext = path.split('.').pop();
+      return new Response(file.body,{headers:{...privateHeaders,'content-type':formats[ext],
+        'content-disposition': ext === 'pdf' ? 'attachment; filename="Sanjeevini-document.pdf"' : 'inline',
+        'content-security-policy':"default-src 'none'; sandbox"}});
+    }
+    if (!editor) return problem('Sign in with the site owner account to manage this content.',403);
+    if (path === '/api/draft' && method === 'GET') return json(await current(bucket,'site/draft.json'));
+    if (path === '/api/upload' && method === 'POST') return await upload(request,bucket);
+    if (['/api/content','/api/draft'].includes(path) && method === 'PUT') {
+      const raw = await request.text();
+      if (raw.length > 1000000) return problem('Please shorten the collection.',413);
+      const { revision,data,base } = JSON.parse(raw);
+      if (!clean(revision) || (path==='/api/draft' && !clean(base)) || !valid(data)) return problem('Some fields are empty or too long. Check the edited entries.');
+      const onlyIf = revision === 'initial' ? {etagDoesNotMatch:'*'} : {etagMatches:revision};
+      const draft = path === '/api/draft';
+      const changed = await bucket.put(draft ? 'site/draft.json' : publishedKey,
+        JSON.stringify(draft ? {data,base} : data),{onlyIf});
+      if (!changed) return problem('Another session updated the site. Reload and reapply your changes.',409);
+      return json({revision:changed.etag});
+    }
+    if (path === '/api/inbox' && method === 'GET') {
+      const page = await bucket.list({prefix:'inbox/',limit:30,cursor:url.searchParams.get('cursor') || undefined});
+      const records = await Promise.all(page.objects.map(async f=>(await bucket.get(f.key))?.json()));
+      return json({entries:records.filter(Boolean),cursor:page.truncated ? page.cursor : ''});
+    }
+    if (/^\/api\/inbox\/\d{13}-[0-9a-f-]{36}$/.test(path)) {
+      const key=path.slice(5);
+      if (method === 'DELETE') {
+        await bucket.delete(key);
+        return json({deleted:true});
+      }
+      if (method === 'PUT') {
+        const item = await bucket.get(key);
+        if (!item) return problem('Enquiry no longer available.',404);
+        const entry=await item.json();
+        entry.done=(await request.json()).done === true;
+        const changed=await bucket.put(key,JSON.stringify(entry),{onlyIf:{etagMatches:item.etag}});
+        return changed ? json(entry) : problem('Please refresh the inbox.',409);
+      }
+    }
+    return problem('Not found.',404);
+  } catch (e) {
+    if (e instanceof SyntaxError) return problem('Invalid submission.');
+    return problem('Storage could not complete the request. Please retry.',503);
+  }
+}

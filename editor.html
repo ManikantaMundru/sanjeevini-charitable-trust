@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Trust office · Sanjeevini</title>
+  <link rel="icon" href="/tree.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/editor.css">
+  <script defer src="/content.js"></script>
+  <script defer src="/editor.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <a href="/" class="identity"><img src="/tree.svg" alt="" width="48"><span>Sanjeevini<small>Trust office</small></span></a>
+      <div id="sections" aria-label="Administration"></div>
+      <a class="open-site" href="/" target="_blank" rel="noopener">View website</a>
+    </aside>
+    <main>
+      <div class="toolbar">
+        <div><span id="state">Connecting…</span><small id="storage"></small></div>
+        <div class="actions">
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="save" class="btn outline">Save draft</button>
+          <a class="btn outline" id="preview" href="/?preview=1" target="_blank" rel="noopener">Preview</a>
+          <button type="button" id="publish" class="btn">Publish</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div id="status" role="status"></div>
+        <div id="body"></div>
+      </div>
+    </main>
+  </div>
+  <dialog id="edit" aria-labelledby="title">
+    <form id="fields">
+      <div class="editor-title"><h2 id="title"></h2><button type="button" id="cancel">Cancel</button></div>
+      <div id="inputs"></div>
+      <div class="form-end">
+        <div id="validation" role="alert"></div>
+        <button id="apply" class="btn" type="submit">Apply changes</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

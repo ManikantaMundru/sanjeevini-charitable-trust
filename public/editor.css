@@ -1,0 +1,88 @@
+body{background:#f6f7f1;color:#173c2b}
+.shell{min-height:100dvh;display:grid;grid-template-columns:246px minmax(0,1fr)}
+aside{position:sticky;top:0;height:100dvh;background:#113e2f;color:white;padding:1.8rem 1.2rem;overflow:auto}
+aside .identity{margin-bottom:2rem}
+aside .identity img{background:#fbfbea;border-radius:100%;padding:4px;width:48px}
+aside .identity span{font-size:1.68rem}
+aside .identity small{font-size:.58rem;color:#d9eba4}
+#sections{display:grid;gap:.26rem}
+#sections h3,.kicker{font:700 .76rem Body,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:1.1rem .8rem .5rem;color:#bbd8be}
+#sections button,.open-site{text-align:left;padding:.53rem .85rem;border-radius:9px;color:#edf4eb;font-weight:600;font-size:.96rem;display:flex;justify-content:space-between;align-items:center;gap:.55rem}
+#sections button:hover,.open-site:hover{background:#ffffff12}
+#sections button[aria-current=true]{background:#d4eaa7;color:#133927}
+#sections small{opacity:.8}
+.open-site{margin-top:2rem;border:1px solid #ffffff45;justify-content:center}
+.toolbar,.editor-title,.row,.bar-actions,.form-end{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.toolbar{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:1.1rem 4%;z-index:3;flex-wrap:wrap}
+.toolbar small,.row small{display:block;color:#55715c;font-size:.88rem}
+.btn{min-height:40px;font-size:.94rem;padding:.68rem 1.1rem;white-space:nowrap}
+button:disabled{cursor:default;opacity:.45}
+#state{font-weight:700}
+.workspace{max-width:1160px;margin:auto;padding:3.25rem 5% 6rem}
+.workspace h2{font-size:2.55rem}
+p{font-size:1rem}
+#body>p{margin:1rem 0 1.75rem;max-width:64ch}
+#status:not(:empty),#validation:not(:empty){padding:.8rem 1rem;border-radius:.65rem;background:#fdecc2;line-height:1.4}
+#status:not(:empty){margin-bottom:1.5rem}
+.chart{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1.6rem 0 2.6rem}
+.chart button,.row,.tip{background:white;border-radius:1rem;border:1px solid var(--line);text-align:left;padding:1.3rem}
+.chart button:hover,.row:hover{border-color:#8fab7e}
+.chart button{font-weight:600}
+.chart strong{display:block;font:2.65rem var(--head);color:#31653b}
+.tip{background:#e5efd6;margin:1.5rem 0}
+.tip p{margin:.75rem 0}
+.bar-actions{margin-bottom:1.4rem}
+.bar-actions input{max-width:390px;background:white;margin:0}
+.row{margin:.7rem 0;line-height:1.45}
+.row img{width:77px;height:66px;border-radius:9px;object-fit:cover}
+.row .description{flex:1;min-width:0;overflow-wrap:anywhere}
+.row small{margin-top:.3rem}
+.row button,.row a,.tip button,.tip a,#undo,#cancel{font-size:.92rem;font-weight:700;padding:.3rem;color:#225f38}
+.row .danger,.danger{color:#a04129}
+.row .actions{gap:.6rem}
+.row button:hover,.row a:hover,.tip :is(a,button):hover{text-decoration:underline}
+.row p{white-space:pre-wrap;margin:.65rem 0}
+#edit{padding:0;width:min(94%,720px);overflow:auto}
+.editor-title,.form-end{position:sticky;top:0;background:var(--light);z-index:2;padding:1.3rem 2rem;border-bottom:1px solid var(--line)}
+.editor-title h2{font-size:1.9rem}
+.form-end{top:auto;bottom:0;border-bottom:0;border-top:1px solid var(--line)}
+#inputs{padding:1.5rem 2rem .5rem}
+#inputs label{margin-bottom:1.25rem}
+#inputs textarea{min-height:105px}
+#inputs input[type=checkbox]{width:18px;height:18px;display:inline-block;margin:0 .6rem 0 0;vertical-align:middle;accent-color:var(--green)}
+#inputs input[type=file]{font-size:.92rem;margin:.55rem 0}
+#inputs img.thumb{max-height:125px;max-width:100%;border-radius:8px;margin-block:.6rem}
+#inputs small{display:block;font-size:.91rem;color:var(--copy);font-weight:400;margin:.6rem 0}
+#mapedit{margin:1rem auto;width:min(100%,365px);position:relative;cursor:crosshair;touch-action:manipulation}
+#mapedit img{width:100%;user-select:none}
+#mapedit i{position:absolute;width:12px;height:12px;background:#ef9f18;box-shadow:0 0 0 3px white,0 0 0 5px var(--forest);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.coords{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:950px){
+  .shell{display:block}aside{position:static;height:auto;padding:.9rem 1rem}
+  aside .identity{margin:0 0 .8rem}aside .identity img{width:39px}
+  #sections{display:flex;overflow:auto;white-space:nowrap}
+  #sections h3{display:none}
+  .open-site{position:absolute;right:1rem;top:1rem;margin:0;font-size:.86rem}
+  .toolbar{padding:.8rem 4%;gap:.55rem}
+  .toolbar .actions{gap:.4rem}
+  .toolbar .btn{padding:.6rem .75rem;font-size:.84rem}
+  .workspace{padding:2rem 4% 4rem}
+  .row{flex-wrap:wrap;gap:.8rem;padding:1rem}
+  .row .actions{width:100%;justify-content:flex-end}
+  .chart{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+  .chart button{padding:.85rem;font-size:.92rem}
+  .bar-actions{flex-wrap:wrap}
+  .editor-title,.form-end,#inputs{padding:1rem}
+  .form-end{flex-wrap:wrap}
+}
+#mapedit img{display:block}
+#inputs select,#inputs input,.coords>*{min-width:0;max-width:100%}
+#body .bar-actions .btn{flex-shrink:0}
+#inputs input[type=file]{padding:.5rem}
+#sections button:focus-visible{outline-color:#ffda87}
+#body .row .actions{flex-shrink:0}
+@media(max-width:540px){
+  .toolbar .actions{gap:.25rem;width:100%;justify-content:space-between}
+  .toolbar .actions .btn{min-height:40px;padding:.6rem .65rem}
+  #body .row .actions{flex-shrink:1;gap:.5rem;justify-content:flex-start}
+}

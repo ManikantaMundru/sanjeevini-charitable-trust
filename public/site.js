@@ -1,0 +1,417 @@
+'use strict';
+const imageURL = name => name.startsWith('/api/files/') ? name : '/images/' + name + ({malleswari:'.png',pranay:'.jpeg'}[name] || '.jpg');
+const preview = new URLSearchParams(location.search).has('preview');
+async function start() {
+  let data = content;
+  try {
+    const response = await fetch(preview ? '/api/draft' : '/api/content',{cache:'no-store'});
+    if (!response.ok) throw Error('Content not available');
+    const result = await response.json();
+    data = (preview ? result.data?.data : result.data) || content;
+    if (preview && !result.data) throw Error('No saved draft');
+  } catch {
+    if (preview) {
+      document.body.textContent='Draft unavailable. Sign in to the owner account and save a draft first.';
+      return;
+    }
+    // Leave the original, preloaded site available if the server is temporarily offline.
+    data = {...content, quotes:[], posts:[], events:[], photos:[], documents:[],
+      locations:content.locations.filter(item=>!item.sample)};
+  }
+  render(data);
+}
+start();
+
+function render(content) {
+const profile = content.profile[0];
+
+const $ = selector => document.querySelector(selector);
+const all = selector => Array.from(document.querySelectorAll(selector));
+function element(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+function photo(name, description) {
+  const img = new Image();
+  img.loading = 'lazy';
+  img.alt = description;
+  img.src = imageURL(name);
+  return img;
+}
+
+function action(label, callback, className='') {
+  const button = element('button',label,className);
+  button.type='button';
+  button.onclick=callback;
+  return button;
+}
+function linkTo(text,href,className='text-link') {
+  const a=element('a',text,className);
+  a.href=href;
+  return a;
+}
+function ask(subject, message) {
+  const form=$('#contact-form');
+  form.elements.subject.value=subject;
+  form.elements.message.value=message;
+  form.querySelector('[role=status]').textContent='';
+  location.hash='contact';
+  $('#contact').scrollIntoView();
+  form.elements.name.focus({preventScroll:true});
+}
+if (preview) document.body.prepend(linkTo('Draft preview · Back to admin','/admin','draft-notice'));
+if (preview) {
+  const pay=$('#donate a.btn');
+  pay.removeAttribute('href');
+  pay.textContent='Payments disabled in draft preview';
+}
+const number=profile.phone.replace(/\D/g,'');
+for(const a of all('a[href^="tel:"], a[href^="mailto:sanjeevinicharitabletrusts"], a[href^="https://wa.me/"]')) {
+  if (a.href.startsWith('tel:')) {
+    a.href='tel:+'+number;
+    a.lastChild.textContent=profile.phone;
+  } else if (a.href.startsWith('mailto:')) {
+    const address=a.href.split('?')[0];
+    a.href=a.href.replace(address,'mailto:'+profile.email);
+    if(a.textContent.includes('@')) a.lastChild.textContent=profile.email;
+  } else a.href='https://wa.me/'+number;
+}
+$('.hero .eyebrow').replaceChildren($('.hero .eyebrow svg'), profile.welcome);
+$('.story h2').replaceChildren(profile.heading,element('br'),element('em',profile.emphasis));
+all('.story p').forEach((p,i)=>p.textContent=i?profile.about:profile.intro);
+$('#contact-copy').textContent=profile.contact;
+$('#donate p').textContent=profile.appeal;
+$('#impact .source').textContent=content.statisticsNote;
+if (!content.locations.some(c=>c.sample)) $('.region > p').textContent='Choose a pin or a city to explore local activities.';
+const trusteeCard=$('.trustees a');
+$('.trustees').replaceChildren(...content.trustees.map(person=>{
+  const card=trusteeCard.cloneNode(true);
+  card.href='mailto:'+person.email;
+  card.querySelector('img').src=imageURL(person.image);
+  card.querySelector('span').replaceChildren(person.name,element('small',person.role));
+  return card;
+}));
+const interests=$('#enquiry select');
+content.programmes.forEach((item,i)=>{
+  const card=all('.programmes article')[i];
+  card.querySelector('h3').textContent=item.title;
+  card.querySelector('p').textContent=item.text;
+  const b=card.querySelector('button');
+  b.textContent=item.action;
+  b.dataset.interest=item.title;
+  interests.options[i+1].textContent=item.title;
+});
+$('.scenes').replaceChildren();
+$('.dots').replaceChildren();
+content.stories.forEach((entry,i)=>{
+  const img=photo(entry.image,'');
+  img.loading=i?'lazy':'eager';
+  if (!i) img.className='active';
+  $('.scenes').append(img);
+  const b=action('',()=>showSlide(i));
+  b.setAttribute('aria-label',entry.title);
+  $('.dots').append(b);
+});
+$('.slide-controls').hidden=content.stories.length<2;
+async function send(form, body, status) {
+  if (preview) { status.textContent='Draft preview only. No message sent.'; return; }
+  const submitters=Array.from(form.querySelectorAll('button'));
+  submitters.forEach(b=>b.disabled=true);
+  status.textContent='Sending…';
+  try {
+    const response=await fetch('/api/enquiries',{method:'POST', headers:{'Content-Type':'application/json','X-Trust-Request':'1'},body:JSON.stringify(body)});
+    const result=await response.json();
+    if(!response.ok || !result.received) throw Error(result.error || 'Please try again.');
+    form.reset();
+    status.textContent='Thank you. Your message is in the trust’s inbox.';
+  } catch(error) {
+    status.textContent='Message not sent. '+(error.message?.startsWith('Check')?error.message:'Please retry or use the contact details provided.');
+  } finally { submitters.forEach(b=>b.disabled=false); }
+}
+$('#contact-form').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  send(form,Object.fromEntries(new FormData(form)),form.querySelector('[role=status]'));
+};
+
+// Sticky navigation and compact menu
+const menu = $('.menu');
+function setMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  $('nav').classList.toggle('visible', open);
+}
+menu.onclick = () => setMenu(menu.getAttribute('aria-expanded') !== 'true');
+document.addEventListener('click', event => {
+  if (!menu.contains(event.target)) setMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    setMenu(false);
+    menu.focus();
+  }
+});
+const navLinks = all('nav a');
+const areas = navLinks.map(link => $(link.hash));
+function markArea() {
+  let index = areas.findLastIndex(section => !section.hidden && section.getBoundingClientRect().top <= innerHeight * .32);
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) index = areas.length - 1;
+  navLinks.forEach((link, i) => {
+    if (i === Math.max(0, index)) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', markArea, {passive:true});
+markArea();
+
+// The original site's picture slider stays still until a visitor changes it.
+let slide = 0;
+function showSlide(index) {
+  slide = (index + content.stories.length) % content.stories.length;
+  const entry = content.stories[slide];
+  $('.hero h1').replaceChildren(entry.title, element('br'), element('em', entry.emphasis));
+  $('.hero p').textContent = entry.description;
+  $('.hero').classList.toggle('long-title', entry.emphasis.length>16 || entry.title.length>16);
+  all('.dots button').forEach((button, i) => button.setAttribute('aria-pressed', String(i === slide)));
+  all('.scenes img').forEach((image, i) => image.classList.toggle('active', i === slide));
+}
+showSlide(0);
+all('[data-step]').forEach(button => button.onclick = () => showSlide(slide + Number(button.dataset.step)));
+all('.dots button').forEach((button, i) => button.onclick = () => showSlide(i));
+
+function openDialog(id) {
+  const previous = $('dialog[open]');
+  if (previous) previous.close();
+  const dialog = document.getElementById(id);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+all('dialog').forEach(dialog => {
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  dialog.addEventListener('click', event => {
+    const box = dialog.getBoundingClientRect();
+    if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
+  });
+});
+all('[data-open]').forEach(button => button.onclick = () => openDialog(button.dataset.open));
+all('[data-interest]').forEach(button => button.onclick = () => {
+  $('#enquiry select').value = button.dataset.interest;
+  $('#handoff').textContent = '';
+  openDialog('volunteer');
+});
+const enquiry = $('#enquiry');
+enquiry.oninput = () => $('#handoff').textContent = '';
+enquiry.onsubmit = event => {
+  event.preventDefault();
+  const data = new FormData(enquiry);
+  if (preview) { $('#handoff').textContent='Draft preview only. No enquiry sent.'; return; }
+  const interest = data.get('interest');
+  const note = data.get('notes').trim();
+  const text = [
+    'Hello Sanjeevini Charitable Trust, my name is ' + data.get('name').trim() + '.',
+    'I would like to volunteer. My interest is ' + interest.toLowerCase() + '.',
+    note,
+    'Could you share the next available opportunity?'
+  ].filter(Boolean).join('\n');
+  if (event.submitter?.value==='inbox') {
+    if(!data.get('email').trim()){ $('#handoff').textContent='Enter an email address so the team can reply.'; enquiry.elements.email.focus(); return; }
+    return send(enquiry,{name:data.get('name'),email:data.get('email'),subject:'Volunteer · '+interest,message:text},$('#handoff'));
+  }
+  const message = encodeURIComponent(text);
+  const whatsapp = event.submitter?.value !== 'email';
+  const url = whatsapp ? 'https://wa.me/'+number+'?text=' + message :
+    'mailto:'+profile.email+'?subject=Volunteer%20enquiry&body=' + message;
+  $('#handoff').textContent = 'Send the draft in ' + (whatsapp ? 'WhatsApp' : 'your email app') +
+    '. If it didn’t open, please call '+profile.phone+'.';
+  if (whatsapp) window.open(url, '_blank', 'noopener,noreferrer');
+  else location.href = url;
+};
+
+const cityList=$('.region .cities');
+cityList.replaceChildren();
+content.locations.forEach((city,i)=>{
+  const pin=action('',()=>selectCity(i),'marker');
+  pin.setAttribute('aria-label','Explore '+city.city+(city.sample?' (sample)':''));
+  pin.style.left=city.x+'%';
+  pin.style.top=city.y+'%';
+  pin.dataset.city=i;
+  pin.title=city.city;
+  pin.classList.toggle('west',city.x>52);
+  pin.classList.toggle('example',city.sample);
+  $('.map').append(pin);
+  const button=action(city.city,()=>selectCity(i));
+  button.dataset.city=i;
+  if(city.sample) button.setAttribute('aria-label',city.city+' (sample)');
+  cityList.append(button);
+});
+function selectCity(i){
+  const place=content.locations[i];
+  all('[data-city]').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.city===i)));
+  $('.place .eyebrow').textContent=place.city + (place.sample?' · Sample location':'');
+  $('.place h3').textContent=place.title;
+  $('.place p').textContent=place.text;
+}
+selectCity(0);
+$('.stats').style.setProperty('--total',content.statistics.length);
+let quoteIndex=0;
+function quote(i){
+  if (!content.quotes.length) return;
+  quoteIndex=(i+content.quotes.length)%content.quotes.length;
+  const entry=content.quotes[quoteIndex];
+  $('#voices blockquote').textContent='“'+entry.quote+'”';
+  $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',entry.role+' · '+entry.source));
+  $('.quote-controls span').textContent=(quoteIndex+1)+' / '+content.quotes.length;
+}
+quote(0);
+$('#voices').hidden=!content.quotes.length;
+$('.quote-controls').hidden=content.quotes.length<2;
+all('.quote-controls button').forEach((b,i)=>b.onclick=()=>quote(quoteIndex+(i?1:-1)));
+swipe($('#voices figure'),step=>quote(quoteIndex+step));
+
+function records(filter){
+  const box=$('#records');
+  box.replaceChildren();
+  all('.docfilters button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===filter)));
+  content.documents.filter(d=>filter==='All'||d.category===filter).forEach(d=>{
+    const row=element('article');
+    const body=element('div');
+    body.append(element('h3',d.title),element('p',d.description));
+    const icon=element('span',d.file?'PDF':'','paper');
+    const control=d.file ? linkTo('Download PDF',d.file) :
+      action('Request a copy',()=>ask('Document request · '+d.title,'Please send me the latest available copy or status of the following record — '+d.title+'.'),'text-link');
+    row.append(icon,body,control);
+    box.append(row);
+  });
+  if (!box.childElementCount) box.append(action('Ask for a document',()=>ask('Document request','I would like to request a copy of '),'text-link'));
+}
+for (const category of new Set(['All',...content.documents.map(d=>d.category)])){
+  $('.docfilters').append(action(category,()=>records(category)));
+}
+records('All');
+const dates=$('#dates');
+const upcoming=content.events.filter(e=>Date.parse(e.date+':00+05:30')+3600000>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+for (const item of upcoming) {
+  const date=new Date(item.date+':00+05:30');
+  const format=opts=>date.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
+  const day=element('time');
+  day.dateTime=date.toISOString();
+  day.append(element('strong',format({day:'numeric'})),format({month:'short',year:'numeric'}));
+  const box=element('article');
+  const copy=element('div');
+  copy.append(element('span',(item.sample?'Sample event · ':'')+format({hour:'numeric',minute:'2-digit'})+' IST · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
+  box.append(day,copy);
+  if (!item.sample) {
+    const controls=element('div',null,'event-actions');
+    controls.append(action('Register interest',()=>ask('Event · '+item.title,'Please confirm whether I can join '+item.title+' on '+format({dateStyle:'medium'})+' in '+item.location+'.'),'btn'));
+    const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
+    const params=new URLSearchParams({action:'TEMPLATE',text:item.title,location:item.location,details:item.details,dates:fmt(date)+'/'+fmt(new Date(+date+3600000))});
+    const cal=linkTo('Save to Google Calendar','https://calendar.google.com/calendar/render?'+params);
+    cal.target='_blank';cal.rel='noopener noreferrer';controls.append(cal);box.append(controls);
+  } else box.append(element('span','Preview only','sample-note'));
+  dates.append(box);
+}
+if(!upcoming.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!reduced && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if (!entry.isIntersecting) return;
+      entry.target.animate([{opacity:.28,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:600,easing:'ease-out'});
+      observer.unobserve(entry.target);
+    });
+  },{threshold:.08});
+  all('.programmes article,.story,.impact-grid,#dates article,#records article,.gallery-head,.contact .panel').forEach(node=>observer.observe(node));
+}
+for (const [value, name] of content.statistics) {
+  const stat = element('div');
+  stat.append(element('dt', name), element('dd', value));
+  $('.stats').append(stat);
+}
+
+function showArticle(post) {
+  $('.post-image').src = imageURL(post.image);
+  $('#article-title').textContent = post.title;
+  $('#post .eyebrow').textContent = (post.sample ? 'Sample · ' : '') + post.category;
+  $('.prose').replaceChildren(...post.body.map(line => element('p', line)));
+  openDialog('post');
+}
+function filterPosts(filter) {
+  all('[data-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
+  $('#posts').replaceChildren();
+  for (const entry of content.posts) {
+    if (filter !== 'All' && entry.category !== filter) continue;
+    const button = element('button');
+    button.append(photo(entry.image, ''), element('span', (entry.sample ? 'Sample · ' : '') + entry.category, 'eyebrow'),
+      element('span', entry.title, 'post-title'), element('span', entry.intro, 'intro'),
+      element('span', 'Read story', 'text-link'));
+    button.onclick = () => showArticle(entry);
+    $('#posts').append(button);
+  }
+}
+all('[data-filter]').forEach(button => button.onclick = () => filterPosts(button.dataset.filter));
+filterPosts('All');
+$('#stories').hidden=!content.posts.length;
+$('#gallery').hidden=!content.photos.length;
+$('#expand').hidden=content.photos.length<=4;
+$('#expand').textContent='View all '+content.photos.length+' photos';
+for(const a of all('nav a, footer a[href^="#"]')) if ($(a.hash)?.hidden) a.hidden=true;
+
+// Photo archive with touch and keyboard controls
+let current = 0;
+function showPhoto(index) {
+  const total = content.photos.length;
+  current = (index + total) % total;
+  const [name, description] = content.photos[current];
+  $('#full').src = imageURL(name);
+  $('#full').alt = description;
+  $('#caption').textContent = description;
+  $('#count').textContent = (current + 1) + ' / ' + total;
+}
+content.photos.forEach(([name, description], index) => {
+  const button = element('button');
+  button.hidden = index >= 4;
+  button.append(photo(name, description));
+  button.onclick = () => {
+    showPhoto(index);
+    openDialog('lightbox');
+  };
+  $('#photos').append(button);
+});
+$('#expand').onclick = event => {
+  const button = event.currentTarget;
+  const expanded = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', String(expanded));
+  button.textContent = expanded ? 'Show fewer photos' : 'View all ' + content.photos.length + ' photos';
+  all('#photos button').slice(4).forEach(item => item.hidden = !expanded);
+};
+all('[data-photo]').forEach(button => button.onclick = () => showPhoto(current + Number(button.dataset.photo)));
+$('#lightbox').onkeydown = event => {
+  if (event.key === 'ArrowRight') showPhoto(current + 1);
+  if (event.key === 'ArrowLeft') showPhoto(current - 1);
+};
+function swipe(node, change) {
+  let start;
+  node.addEventListener('touchstart', event => start = event.touches.length === 1 ? event.touches[0] : null, {passive:true});
+  node.addEventListener('touchend', event => {
+    if (!start) return;
+    const end = event.changedTouches[0];
+    const dx = start.clientX - end.clientX;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(start.clientY - end.clientY) * 1.5) change(Math.sign(dx));
+    start = null;
+  }, {passive:true});
+}
+swipe($('#full'), direction => showPhoto(current + direction));
+swipe($('.hero'), direction => showSlide(slide + direction));
+
+const legacy = {'#/gallery':'gallery', '#/events':'events', '#/legal':'documents', '#/trustees':'trustees', '#/donate':'donate'};
+function handleLegacyLink() {
+  const target = document.getElementById(legacy[location.hash]);
+  if (target instanceof HTMLDialogElement) openDialog(target.id);
+  else if (target) target.scrollIntoView();
+}
+window.addEventListener('hashchange', handleLegacyLink);
+handleLegacyLink();
+
+}
