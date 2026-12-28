@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const html = readFileSync('homepage.html','utf8');
-const css = readFileSync('public/styles.css','utf8');
+const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)]
+  .map(([, path]) => readFileSync('public/' + path, 'utf8')).join('\n');
 const content = runInNewContext(readFileSync('public/content.js','utf8') + '\ncontent');
 const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(ids.length, new Set(ids).size);
@@ -15,7 +16,9 @@ function checkAsset(name) {
   assert(existsSync('public/' + name), 'Missing file ' + name);
 }
 for (const [, name] of html.matchAll(/(?:src|href)="([^":#?]+)"/g)) checkAsset(name);
-for (const [, name] of css.matchAll(/url\(([^"'()]+)\)/g)) checkAsset(name);
+for (const [, name] of css.matchAll(/url\(["']?([^"'()]+)["']?\)/g)) {
+  if (!name.startsWith('data:')) checkAsset(name);
+}
 for (const [name, caption] of content.photos) {
   checkAsset('images/' + name + '.jpg');
   assert(caption.length > 0);

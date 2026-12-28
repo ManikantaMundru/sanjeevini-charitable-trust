@@ -23,6 +23,7 @@ async function start() {
 start();
 
 function render(content) {
+const motion = createSiteMotion();
 const profile = content.profile[0];
 
 const $ = selector => document.querySelector(selector);
@@ -103,17 +104,20 @@ content.programmes.forEach((item,i)=>{
   b.dataset.interest=item.title;
   interests.options[i+1].textContent=item.title;
 });
-$('.scenes').replaceChildren();
+const scenes=$('.scenes');
+const originals=Array.from(scenes.children);
 $('.dots').replaceChildren();
 content.stories.forEach((entry,i)=>{
-  const img=photo(entry.image,'');
-  img.loading=i?'lazy':'eager';
-  if (!i) img.className='active';
-  $('.scenes').append(img);
+  // Keep the initial landscape in place while the published copy loads.
+  const img=originals[i] || photo(entry.image,'');
+  const url=imageURL(entry.image);
+  if (img.src!==new URL(url,location.href).href) img.src=url;
+  if (!originals[i]) scenes.append(img);
   const b=action('',()=>showSlide(i));
   b.setAttribute('aria-label',entry.title);
   $('.dots').append(b);
 });
+originals.slice(content.stories.length).forEach(img=>img.remove());
 $('.slide-controls').hidden=content.stories.length<2;
 async function send(form, body, status) {
   if (preview) { status.textContent='Draft preview only. No message sent.'; return; }
@@ -165,12 +169,17 @@ function markArea() {
 window.addEventListener('scroll', markArea, {passive:true});
 markArea();
 
-// The original site's picture slider stays still until a visitor changes it.
+// The visitor controls slide changes, even while the landscape settles.
 let slide = 0;
 function showSlide(index) {
+  const previous = slide;
   slide = (index + content.stories.length) % content.stories.length;
   const entry = content.stories[slide];
-  $('.hero h1').replaceChildren(entry.title, element('br'), element('em', entry.emphasis));
+  const headline=$('.hero h1');
+  if (headline.firstChild.textContent!==entry.title || headline.querySelector('em').textContent!==entry.emphasis) {
+    headline.replaceChildren(entry.title, element('br'), element('em', entry.emphasis));
+  }
+  if (previous!==slide) motion.swap($('.hero-copy [aria-live]'),index>previous?1:-1);
   $('.hero p').textContent = entry.description;
   $('.hero').classList.toggle('long-title', entry.emphasis.length>16 || entry.title.length>16);
   all('.dots button').forEach((button, i) => button.setAttribute('aria-pressed', String(i === slide)));
@@ -252,20 +261,25 @@ content.locations.forEach((city,i)=>{
   if(city.sample) button.setAttribute('aria-label',city.city+' (sample)');
   cityList.append(button);
 });
+let selectedCity;
 function selectCity(i){
   const place=content.locations[i];
   all('[data-city]').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.city===i)));
   $('.place .eyebrow').textContent=place.city + (place.sample?' · Sample location':'');
   $('.place h3').textContent=place.title;
   $('.place p').textContent=place.text;
+  if (selectedCity!==undefined && selectedCity!==i) motion.swap($('.place'));
+  selectedCity=i;
 }
 selectCity(0);
 $('.stats').style.setProperty('--total',content.statistics.length);
 let quoteIndex=0;
 function quote(i){
   if (!content.quotes.length) return;
+  const previous = quoteIndex;
   quoteIndex=(i+content.quotes.length)%content.quotes.length;
   const entry=content.quotes[quoteIndex];
+  if (previous!==quoteIndex) motion.swap($('#voices figure'), i>previous?1:-1);
   $('#voices blockquote').textContent='“'+entry.quote+'”';
   $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',entry.role+' · '+entry.source));
   $('.quote-controls span').textContent=(quoteIndex+1)+' / '+content.quotes.length;
@@ -278,7 +292,7 @@ swipe($('#voices figure'),step=>quote(quoteIndex+step));
 
 function records(filter){
   const box=$('#records');
-  box.replaceChildren();
+  motion.clear(box);
   all('.docfilters button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===filter)));
   content.documents.filter(d=>filter==='All'||d.category===filter).forEach(d=>{
     const row=element('article');
@@ -290,6 +304,7 @@ function records(filter){
     row.append(icon,body,control);
     box.append(row);
   });
+  motion.watch('#records article','tile');
   if (!box.childElementCount) box.append(action('Ask for a document',()=>ask('Document request','I would like to request a copy of '),'text-link'));
 }
 for (const category of new Set(['All',...content.documents.map(d=>d.category)])){
@@ -347,17 +362,6 @@ for (const item of upcoming) {
   dates.append(box);
 }
 if(!upcoming.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (!reduced && 'IntersectionObserver' in window) {
-  const observer = new IntersectionObserver(entries=>{
-    entries.forEach(entry=>{
-      if (!entry.isIntersecting) return;
-      entry.target.animate([{opacity:.28,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:600,easing:'ease-out'});
-      observer.unobserve(entry.target);
-    });
-  },{threshold:.08});
-  all('.programmes article,.story,.impact-grid,#dates article,#records article,.gallery-head,.contact .panel').forEach(node=>observer.observe(node));
-}
 for (const [value, name] of content.statistics) {
   const stat = element('div');
   stat.append(element('dt', name), element('dd', value));
@@ -384,7 +388,7 @@ function showArticle(post) {
 }
 function filterPosts(filter) {
   all('[data-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
-  $('#posts').replaceChildren();
+  motion.clear($('#posts'));
   for (const entry of content.posts) {
     if (filter !== 'All' && entry.category !== filter) continue;
     const button = element('button');
@@ -394,6 +398,7 @@ function filterPosts(filter) {
     button.onclick = () => showArticle(entry);
     $('#posts').append(button);
   }
+  motion.watch('#posts button','flip');
 }
 all('[data-filter]').forEach(button => button.onclick = () => filterPosts(button.dataset.filter));
 filterPosts('All');
@@ -406,10 +411,14 @@ for(const a of all('nav a, footer a[href^="#"]')) if ($(a.hash)?.hidden) a.hidde
 // Photo archive with touch and keyboard controls
 let current=0,visiblePhotos=[];
 function showPhoto(index){
+  const previous = current;
   const total=visiblePhotos.length;
   current=(index+total)%total;
   const [id,caption]=visiblePhotos[current];
-  $('#full').src=imageURL(id);
+  const full=$('#full');
+  const changing=$('#lightbox').open && previous!==current;
+  full.onload=changing?()=>motion.swap(full,index>previous?1:-1):null;
+  full.src=imageURL(id);
   $('#full').alt=caption;
   $('#caption').textContent=caption;
   $('#count').textContent=(current+1)+' / '+total;
@@ -425,19 +434,23 @@ function gallery(album=''){
     filters.append(b);
   }
   visiblePhotos=content.photos.filter(a=>!album||a[2]===album);
-  function draw(expanded){
-    box.replaceChildren();
+  function draw(expanded, initial = false){
+    motion.clear(box);
     visiblePhotos.slice(0,expanded?visiblePhotos.length:4).forEach(([id,caption],i)=>{
       const b=action('',()=>{showPhoto(i);openDialog('lightbox');});
-      b.append(photo(id,caption));
+      const label=element('span','','photo-label');
+      label.setAttribute('aria-hidden','true');
+      label.append(element('span',caption));
+      b.append(photo(id,caption),label);
       box.append(b);
     });
+    motion.watch('#photos button','tile',initial?0:4);
     expand.hidden=visiblePhotos.length<=4;
     expand.textContent=expanded?'Show fewer photos':'View all '+visiblePhotos.length+' photos';
     expand.setAttribute('aria-expanded',String(expanded));
     expand.onclick=()=>draw(!expanded);
   }
-  draw(false);
+  draw(false,true);
 }
 gallery();
 if(upcoming.some(e=>'#'+e.id===location.hash))document.getElementById(location.hash.slice(1)).scrollIntoView();
@@ -469,4 +482,108 @@ function handleLegacyLink() {
 window.addEventListener('hashchange', handleLegacyLink);
 handleLegacyLink();
 
+motion.watch('.programmes article', 'flip');
+motion.watch('.trustees a', 'portrait');
+motion.watch('.story .photo', 'photo');
+motion.watch('.stats dd, #dates time', 'turn');
+motion.watch('#volunteer-cards article, #needs button', 'tile');
+motion.watch('.story > div:last-child, .impact-grid .region, #voices figure, #volunteers .wrap, #celebrate .wrap, .contact .panel', 'rise');
+}
+
+// Animate visible elements only. There is no hidden pre-animation layout.
+function createSiteMotion() {
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = window.matchMedia('(max-width: 740px)');
+  const running = new Map();
+  const effects = new WeakMap();
+  const ease = 'cubic-bezier(.19,.78,.21,1)';
+
+  function play(node, transform, duration, delay = 0, opacity = .14) {
+    if (!node?.animate || preference.matches || document.hidden || node.matches(':focus-within')) return;
+    running.get(node)?.cancel();
+    const animation = node.animate(
+      [{ transform, opacity }, { transform: 'none', opacity: 1 }],
+      { duration, delay, easing: ease, fill: 'backwards' }
+    );
+    running.set(node, animation);
+    animation.oncancel = animation.onfinish = () => {
+      if (running.get(node) === animation) running.delete(node);
+    };
+  }
+
+  function stop() {
+    for (const animation of running.values()) animation.cancel();
+    running.clear();
+  }
+  preference.addEventListener?.('change', stop);
+  window.addEventListener('beforeprint', stop);
+  document.addEventListener('focusin', event => {
+    for (const [node, animation] of running) {
+      if (node.contains(event.target)) animation.cancel();
+    }
+  });
+
+  function enter(node, effect, delay) {
+    const small = compact.matches;
+    const duration = small ? 490 : 720;
+    switch (effect) {
+      case 'portrait':
+        play(node, 'perspective(1050px) translateY(15px) rotateY(' + (small ? -22 : -46) + 'deg)', duration + 80, delay);
+        break;
+      case 'flip':
+        play(node, 'perspective(980px) translateY(21px) rotateX(' + (small ? 19 : 39) + 'deg)', duration, delay);
+        break;
+      case 'turn':
+        play(node, 'perspective(900px) rotateX(-58deg)', 580, delay);
+        break;
+      case 'photo':
+        play(node, 'translateY(16px) rotate(-2deg) scale(.94)', duration + 110, delay, .35);
+        break;
+      case 'tile':
+        play(node, 'translateY(12px) scale(.965)', 460, delay, .4);
+        break;
+      default:
+        play(node, 'translateY(17px)', duration, delay, .36);
+    }
+  }
+
+  // Stagger neighbours in the same row, never a whole album or a long list.
+  function reveal(entries) {
+    const rows = new Map();
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const node = entry.target;
+      observer.unobserve(node);
+      if (preference.matches || !node.isConnected || entry.boundingClientRect.top < 0) continue;
+      const row = Math.round(entry.boundingClientRect.top / 8);
+      const slot = rows.get(row) || 0;
+      rows.set(row, slot + 1);
+      enter(node, effects.get(node), Math.min(3, slot) * (compact.matches ? 60 : 95));
+    }
+  }
+  const observer = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(reveal, { rootMargin: '0px 0px -12px 0px' })
+    : null;
+
+  function watch(selector, effect, skip = 0) {
+    if (!observer || preference.matches) return;
+    const nodes = Array.from(document.querySelectorAll(selector));
+    for (const node of nodes.slice(skip)) {
+      effects.set(node, effect);
+      observer.observe(node);
+    }
+  }
+
+  function clear(container) {
+    for (const child of container.children) {
+      observer?.unobserve(child);
+      running.get(child)?.cancel();
+    }
+    container.replaceChildren();
+  }
+
+  function swap(node, direction = 0) {
+    play(node, direction ? 'translateX(' + (direction * 18) + 'px)' : 'translateY(9px)', 360, 0, .25);
+  }
+  return { watch, clear, swap };
 }
