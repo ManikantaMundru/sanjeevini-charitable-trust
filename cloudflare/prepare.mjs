@@ -9,9 +9,26 @@ if (!/^[0-9a-f]{32}$/i.test(account || '') ||
   throw new Error('Supply the new trust account ID and STAGING_D1_ID. Nothing was deployed.');
 }
 
+// These three non-credential settings also belong to the running Worker.
+// Never copy the build environment wholesale: it contains deployment credentials.
+const runtime = {};
+const settings = {
+  ACCESS_TEAM: /^[a-z0-9-]+$/i,
+  ACCESS_AUD: /^[a-f0-9]{64}$/i,
+  TRUST_EDITOR_EMAIL: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+};
+for (const [name, pattern] of Object.entries(settings)) {
+  const value = process.env[name]?.trim();
+  if (!value) continue; // Also support installations using dashboard runtime bindings.
+  if (!pattern.test(value)) throw new Error('Check the build variable ' + name + ' before deploying.');
+  runtime[name] = value;
+}
+
 const config = {
   name: 'sanjeevini-charitable-trust',
   account_id: account,
+  keep_vars: true,
+  vars: runtime,
   main: 'worker.mjs',
   compatibility_date: '2026-05-15',
   workers_dev: true,
