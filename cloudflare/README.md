@@ -36,7 +36,18 @@ The Worker denies requests until configured. In the Worker dashboard, protect it
 
 Test signed-out access, non-owner denial at /admin and /api/draft, owner login, saved drafts, draft media, enquiries and fake applications. The generated home page removes the live Razorpay link. Never test with real money or beneficiary information.
 
-For Git integration, use the cloudflare-staging branch, the cloudflare working directory, `node test.mjs && node prepare.mjs` as the build command and `npx wrangler deploy` as the deploy command. Provide the two build variables above in the trust's build settings. Keep previews and non-production branch deployments disabled. Apply future migrations separately before deploying code that needs them.
+## GitHub deployment settings
+
+| Setting | Staging value |
+| --- | --- |
+| Worker name | `sanjeevini-charitable-trust` |
+| Production branch for this Worker | `cloudflare-staging` |
+| Root directory | `/cloudflare` |
+| Build command | `node test.mjs && node prepare.mjs` |
+| Deploy command | `npx wrangler deploy` |
+| Build variables | `CLOUDFLARE_ACCOUNT_ID` and `STAGING_D1_ID` |
+
+Keep the GitHub connection and build token active. Keep previews and non-production branch deployments disabled. Check the commit and branch in Deployments after each push. A successful build alone does not initialize D1 or configure Access. Apply the migrations separately to the staging database and verify the access policy before testing forms.
 
 ## Before public launch
 
