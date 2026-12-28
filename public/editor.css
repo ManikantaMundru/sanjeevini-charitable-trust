@@ -109,3 +109,11 @@ p{font-size:1rem}
   .request-filters label:first-child{grid-column:1/-1}
 }
 @media(max-width:520px){.request-filters{grid-template-columns:minmax(0,1fr)}}
+
+.photo-selection{background:#eaf2e2;padding:.9rem 1.1rem;border-radius:1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem}
+.photo-selection label{display:flex;align-items:center;gap:.65rem;cursor:pointer}
+.photo-selection .actions{width:100%;gap:.6rem}
+.photo-selection .actions input{flex:1 1 13rem;min-width:0;margin:0}
+.photo-selection input[type=checkbox],.row .photo-check{flex:none;width:1.3rem;height:1.3rem;margin:0;accent-color:#175439;cursor:pointer}
+.row:has(.photo-check:checked){border-color:#367553;background:#f5fbee}
+.tip progress{width:100%;accent-color:#175439}

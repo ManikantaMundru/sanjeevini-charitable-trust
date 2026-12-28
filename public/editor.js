@@ -104,9 +104,12 @@ function toolbar() {
   $('body').inert=busy;
   $('sections').inert=busy;
 }
-function change(edit) {
+function rememberEdit() {
   historyStack.push(structuredClone(data));
   if(historyStack.length>25)historyStack.shift();
+}
+function change(edit) {
+  rememberEdit();
   edit();
   status();
   render();
@@ -227,11 +230,14 @@ function render() {
   }
   const list=node('div');
   body.append(bar,list);
+  const bulk=['photos','pending'].includes(section)?photoSelection(body,list,items):null;
   function rows(){
     list.replaceChildren();
+    bulk?.reset();
     items.forEach((item,i)=>{
       if(!JSON.stringify(item).toLowerCase().includes(query.trim().toLowerCase()))return;
       const row=node('div','','row');
+      if(bulk)row.append(bulk.checkbox(item));
       const image=['photos','pending'].includes(section)?item[0]:item.image||item.qr;
       if(image){
         const thumb=picture(image);
@@ -504,6 +510,12 @@ function inbox(body){
   function empty(){if(!list.childElementCount&&!cursor)list.append(node('div','Your inbox is empty.','tip'));}
   load();
 }
+async function saveDraft(){
+  const response=await api('draft','PUT',{data,revision:draftRevision,base:revision});
+  draftRevision=response.revision;
+  saved=JSON.stringify(data);
+  conflict=null;
+}
 async function persist(publish=false){
   if(busy||!data)return;
   if(conflict&&!confirm('Replace the older saved draft with this working copy?'))return;
@@ -512,12 +524,6 @@ async function persist(publish=false){
   toolbar();
   status();
   try{
-    async function saveDraft(){
-      const response=await api('draft','PUT',{data,revision:draftRevision,base:revision});
-      draftRevision=response.revision;
-      saved=JSON.stringify(data);
-      conflict=null;
-    }
     await saveDraft();
     if(publish){
       const next=await api('content','PUT',{revision,data});

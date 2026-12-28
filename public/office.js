@@ -61,45 +61,137 @@ function uploadPanel(body){
   album.placeholder='Event or album name';
   album.maxLength=100;
   album.setAttribute('aria-label','Event or album name');
+  const names=node('datalist');
+  names.id='photo-albums';
+  const albums=[...data.photos,...data.pending].map(entry=>entry[2]).concat([...data.events,...data.posts].map(entry=>entry.album));
+  for(const name of new Set(albums.filter(Boolean)))names.append(new Option(name,name));
+  album.setAttribute('list',names.id);
   const input=node('input');
   Object.assign(input,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:true});
   const label=node('label','Add photos to review');
-  label.append(album,input);
+  label.append(album,names,input);
   const progress=node('p','Choose several photos. They’ll be converted to WebP and held for approval.');
   progress.setAttribute('role','status');
   const report=text=>progress.textContent=text;
   async function start(list,read=x=>x){
     if(busy||!tip.isConnected||!list.length)return;
     if(list.length+data.pending.length>500)return report('Review some photos first. The queue holds up to 500.');
-    const added=[],errors=[];
+    if(conflict&&!confirm('Importing saves the working copy over the older draft. Continue?'))return;
+    const errors=[];
+    const target=album.value.trim();
+    let added=0,stored=0,processed=0,problem='';
     busy=true;
     toolbar();
+    const meter=node('progress');
+    meter.max=list.length;
+    meter.value=0;
+    meter.setAttribute('aria-label','Photos processed');
+    tip.append(meter);
     try{
       for(const file of list){
-        report('Preparing photo '+(added.length+errors.length+1)+' of '+list.length+'…');
+        report('Preparing photo '+(processed+1)+' of '+list.length+' · '+stored+' saved to review');
         try{
           const photo=await webp(await read(file));
           const result=await api('upload','POST',photo);
           const caption=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,200);
-          added.push([result.path,caption||'Community activity',album.value.trim()]);
+          if(!added)rememberEdit();
+          data.pending.push([result.path,caption||'Community activity',target]);
+          added++;
         }catch(e){errors.push(file.name+' · '+e.message);}
+        meter.value=++processed;
+        if(added>stored&&(added-stored>=10||processed===list.length)){
+          await saveDraft();
+          stored=added;
+        }
       }
-    }finally{busy=false;toolbar();}
-    if(added.length){
-      section='pending';
-      query='';
-      change(()=>data.pending.push(...added));
-      await persist();
+    }catch(e){
+      problem=e.message+' Import stopped. '+(added-stored)+' unsaved. '+(list.length-processed)+' not processed. Keep this tab open.';
+    }finally{
+      busy=false;
+      if(added){section='pending';query='';}
+      render();
     }
-    status($('status').textContent+' '+added.length+' added to review. '+errors.slice(0,4).join(' · '));
+    const failed=errors.length?' '+errors.length+' failed.':'';
+    status(stored+' of '+list.length+' saved to review.'+failed+' '+problem);
+    if(errors.length){
+      const failures=node('details');
+      failures.append(node('summary','Show failed files'));
+      for(const error of errors)failures.append(node('p',error));
+      $('status').append(failures);
+    }
   }
   input.onchange=()=>start([...input.files]);
   tip.append(label,button('Import selected photos from Google Drive',()=>drivePicker(start,report).catch(e=>report(e.message))),progress);
-  if(section==='pending'&&data.pending.length)tip.append(button('Approve all reviewed photos',()=>{
-    if(data.photos.length+data.pending.length>500)return status('Gallery capacity is 500 photos.');
-    if(confirm('Approve every photo in this queue for the next publication?'))change(()=>data.photos.push(...data.pending.splice(0)));
-  }));
   body.append(tip);
+}
+function photoSelection(body,list,items){
+  const panel=node('div','','photo-selection');
+  const all=node('input');
+  all.type='checkbox';
+  const label=node('label','Select visible photos');
+  label.prepend(all);
+  const count=node('strong');
+  count.setAttribute('role','status');
+  const album=node('input');
+  album.placeholder='Event or album name';
+  album.maxLength=100;
+  album.setAttribute('list','photo-albums');
+  album.setAttribute('aria-label','Album for selected photos');
+  const selected=new Set();
+  const move=button('Set album',()=>{
+    const value=album.value.trim();
+    if(!value){album.focus();return status('Enter an album name first.');}
+    change(()=>{for(const item of selected)item[2]=value;});
+    status('Album updated. Save your draft to keep the changes.');
+  },'btn outline');
+  const review=section==='pending';
+  const approve=button(review?'Approve selected':'Return to review',()=>{
+    const target=review?data.photos:data.pending;
+    if(target.length+selected.size>500)return status('There is only room for '+(500-target.length)+' more photos.');
+    const prompt=review?'Approve these photos for the next publication?':'Move these photos back to the private review queue?';
+    if(!confirm(selected.size+' selected. '+prompt))return;
+    change(()=>{
+      target.push(...items.filter(entry=>selected.has(entry)));
+      data[section]=items.filter(entry=>!selected.has(entry));
+    });
+    status('Selection updated. Save a draft or publish to apply these changes.');
+  },'btn');
+  const controls=node('div','','actions');
+  controls.append(album,move,approve);
+  panel.append(label,count,controls);
+  body.insertBefore(panel,list);
+  const boxes=new Map();
+  function update(){
+    panel.hidden=!boxes.size;
+    count.textContent=selected.size+' of '+boxes.size+' selected';
+    all.indeterminate=selected.size>0&&selected.size<boxes.size;
+    all.checked=boxes.size>0&&boxes.size===selected.size;
+    controls.hidden=!selected.size;
+  }
+  all.onchange=()=>{
+    selected.clear();
+    for(const [item,box] of boxes){
+      box.checked=all.checked;
+      if(all.checked)selected.add(item);
+    }
+    update();
+  };
+  return {
+    reset(){boxes.clear();selected.clear();update();},
+    checkbox(item){
+      const box=node('input','','photo-check');
+      box.type='checkbox';
+      box.setAttribute('aria-label','Select '+item[1]);
+      box.onchange=()=>{
+        if(box.checked)selected.add(item);
+        else selected.delete(item);
+        update();
+      };
+      boxes.set(item,box);
+      update();
+      return box;
+    }
+  };
 }
 function applications(body){
   const statuses=['Received','Under review','Contacted','Completed','Closed'];
