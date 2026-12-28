@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import worker from './worker.mjs';
 import production from './production.mjs';
+import {productionSettings} from './settings.mjs';
 
 // No external requests or production credentials.
 const { publicKey, privateKey } = await generateKeyPair('RS256');
@@ -80,6 +81,24 @@ assert.equal((await visit('admin','/admin')).status,403);
 assert.equal((await visit('admin','/admin',member)).status,403);
 assert.equal((await visit('admin','/admin',owner)).status,200);
 assert.equal((await visit('unknown','/')).status,404);
+// Only the staging owner can open setup. Never accept an unapproved audience.
+const setup='/admin/setup/'+ 'a'.repeat(64);
+assert.equal((await request(setup)).status,403);
+assert.equal((await request(setup,member)).status,403);
+assert.equal((await request(setup,owner)).status,400);
+assert.equal((await visit('admin',setup,owner)).status,404);
+assert.equal((await visit('www',setup)).status,404);
+const config={ACCESS_TEAM:env.ACCESS_TEAM,ACCESS_AUD:env.ACCESS_AUD,TRUST_EDITOR_EMAIL:env.TRUST_EDITOR_EMAIL,
+  PUBLIC_ENABLED:'yes',RESEND_API_KEY:'ignore',RAZORPAY_KEY_SECRET:'ignore',BUCKET:'ignore',STAGING:true};
+const bundled={ASSETS:env.ASSETS,BUCKET:env.BUCKET,TRUST_CONFIG:JSON.stringify(config)};
+assert.equal((await visit('admin','/admin',owner,bundled)).status,200);
+assert.equal((await visit('admin','/admin',member,bundled)).status,403);
+assert.equal((await visit('www','/',owner,bundled)).status,503);
+assert.equal((await visit('admin','/admin',owner,{...bundled,ACCESS_AUD:'override'})).status,403);
+assert.equal((await visit('admin','/admin',owner,{...bundled,TRUST_CONFIG:'broken'})).status,503);
+const expanded=productionSettings(bundled);
+assert.equal(expanded.BUCKET,env.BUCKET);
+for(const key of ['STAGING','RESEND_API_KEY','RAZORPAY_KEY_SECRET','PUBLIC_ENABLED'])assert.equal(expanded[key],undefined);
 // Firebase and Access have separate identities, even with the same email.
 const withFirebase = {
   ...env,
