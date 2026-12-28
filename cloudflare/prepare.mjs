@@ -8,7 +8,8 @@ const database=production?process.env.PRODUCTION_D1_ID:process.env.STAGING_D1_ID
 if(production&&(!database||!process.env.STAGING_D1_ID||database.toLowerCase()===process.env.STAGING_D1_ID.toLowerCase())){
   throw Error('Supply a separate PRODUCTION_D1_ID. No staging data will be used.');
 }
-if (!/^[0-9a-f]{32}$/i.test(account || '') ||
+// With Workers Builds, Wrangler can resolve the production account from its own login.
+if (((!production || account) && !/^[0-9a-f]{32}$/i.test(account || '')) ||
     !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(database || '')) {
   throw new Error('Supply the new trust account ID and the correct D1 database ID. Nothing was deployed.');
 }
