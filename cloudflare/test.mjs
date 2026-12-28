@@ -42,4 +42,28 @@ assert.equal((await request('/api/draft', member)).status, 403);
 assert.equal(await (await request('/admin', owner)).text(), '/editor.html');
 assert.equal((await request('/api/draft', owner)).status, 200);
 assert.equal((await request('/api/content', member)).status, 200);
+async function checkCode(result, status, code) {
+  const response = await result;
+  assert.equal(response.status, status);
+  const body = await response.text();
+  assert.ok(body.startsWith('Private preview [' + code + ']'), body);
+  assert.ok(!body.includes(owner) && !body.includes(env.TRUST_EDITOR_EMAIL));
+}
+await checkCode(request('/', owner, {}), 503, 'CONFIG-TEAM');
+await checkCode(request('/', owner, { ...env, ACCESS_AUD: ' ' }), 503, 'CONFIG-AUD');
+await checkCode(request('/'), 403, 'NO-SESSION');
+await checkCode(request('/admin', member), 403, 'EDITOR');
+await checkCode(request('/admin', owner, { ...env, TRUST_EDITOR_EMAIL: '' }), 503, 'CONFIG-EDITOR');
+await checkCode(request('/', owner, { ...env, ACCESS_AUD: 'different' }), 403, 'AUD');
+await checkCode(request('/', await sign(env.TRUST_EDITOR_EMAIL, env.ACCESS_AUD, 1)), 403, 'SESSION');
+const pasted = { ...env, ACCESS_TEAM: ' ' + issuer + '/ ', ACCESS_AUD: env.ACCESS_AUD + '\n' };
+assert.equal((await request('/admin', owner, pasted)).status, 200);
+const browser = (cookie, assertion = '') => worker.fetch(new Request('https://test.invalid/admin', {
+  headers: { cookie: 'a=1; CF_Authorization=' + cookie, 'Cf-Access-Jwt-Assertion': assertion }
+}), env);
+assert.equal((await browser(owner)).status, 200);
+await checkCode(browser(member), 403, 'EDITOR');
+await checkCode(browser(owner, 'bad-assertion'), 403, 'TOKEN');
+await checkCode(browser(await sign(env.TRUST_EDITOR_EMAIL, 'different')), 403, 'AUD');
+await checkCode(browser('invalid'), 403, 'TOKEN');
 console.log('Private preview, signed identities, roles, assets and API checks passed.');
