@@ -20,12 +20,6 @@ async function start() {
   }
   render(data);
 }
-start();
-
-function render(content) {
-const motion = createSiteMotion();
-const profile = content.profile[0];
-
 const $ = selector => document.querySelector(selector);
 const all = selector => Array.from(document.querySelectorAll(selector));
 function element(tag, text, className) {
@@ -53,6 +47,31 @@ function linkTo(text,href,className='text-link') {
   a.href=href;
   return a;
 }
+function openDialog(id) {
+  const previous = $('dialog[open]');
+  if (previous?.id === id) return;
+  if (previous) previous.close();
+  const dialog = document.getElementById(id);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+all('dialog').forEach(dialog => {
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  dialog.addEventListener('click', event => {
+    const box = dialog.getBoundingClientRect();
+    if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
+  });
+});
+
+// Keep the account dialog independent of the homepage content request.
+const account = accountUI({element,action,linkTo,openDialog,preview});
+start();
+
+function render(content) {
+const motion = createSiteMotion();
+const profile = content.profile[0];
+
 function ask(subject, message) {
   const form=$('#contact-form');
   form.elements.subject.value=subject;
@@ -189,22 +208,7 @@ showSlide(0);
 all('[data-step]').forEach(button => button.onclick = () => showSlide(slide + Number(button.dataset.step)));
 all('.dots button').forEach((button, i) => button.onclick = () => showSlide(i));
 
-function openDialog(id) {
-  const previous = $('dialog[open]');
-  if (previous) previous.close();
-  const dialog = document.getElementById(id);
-  dialog.showModal();
-  dialog.scrollTop = 0;
-}
-all('dialog').forEach(dialog => {
-  dialog.querySelector('.close').onclick = () => dialog.close();
-  dialog.addEventListener('click', event => {
-    const box = dialog.getBoundingClientRect();
-    if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
-        event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
-  });
-});
-all('[data-open]').forEach(button => button.onclick = () => openDialog(button.dataset.open));
+all('[data-open]:not(#account-button)').forEach(button => button.onclick = () => openDialog(button.dataset.open));
 all('[data-interest]').forEach(button => button.onclick = () => {
   $('#enquiry select').value = button.dataset.interest;
   $('#handoff').textContent = '';
@@ -314,7 +318,8 @@ records('All');
 const dates=$('#dates');
 const upcoming=content.events.filter(e=>Date.parse(e.date+':00+05:30')+3600000>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
 upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
-const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
+account.setUpcoming(upcoming);
+const memberUI=communityUI({content,element,action,openDialog,account,preview});
 for (const item of upcoming) {
   const date=new Date(item.date+':00+05:30');
   const format=opts=>date.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
