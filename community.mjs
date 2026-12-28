@@ -3,6 +3,7 @@ const send = (body,status=200)=>Response.json(body,{status,headers:{'Cache-Contr
 const fail = (error,status=400)=>send({error},status);
 const valid = (s,n,optional=false)=>typeof s==='string' && s.length<=n && (optional||s.trim().length>0);
 const kinds = ['Volunteer','Internship','Assistance','Celebration','Participation certificate','Appreciation letter'];
+const statuses = ['Received','Under review','Contacted','Completed','Closed'];
 const documents = ['','Participation certificate','Appreciation letter','Impact report'];
 
 export async function throttle(request,db){
@@ -33,9 +34,24 @@ export async function community(request,env,user,owner){
   const sql=(s,...params)=>db.prepare(s).bind(...params);
   if(path.startsWith('/api/office/')){
     if(!owner)return fail('Owner access required.',403);
-    if(method==='GET'&&path==='/api/office/requests'){
-      const offset=Math.max(0,parseInt(url.searchParams.get('offset'),10)||0);
-      const page=await sql('SELECT * FROM requests ORDER BY created DESC,id LIMIT 31 OFFSET ?',offset).all();
+    const search=method==='POST'&&path==='/api/office/requests/search';
+    if(search||(method==='GET'&&path==='/api/office/requests')){
+      // Keep applicant names and emails out of URLs and access logs.
+      const filters=search?await request.json():{};
+      const {query='',kind='',status='',offset=Number(url.searchParams.get('offset'))}=filters||{};
+      if(!valid(query,180,true)||(kind!==''&&!kinds.includes(kind))||
+        (status!==''&&!statuses.includes(status))||!Number.isSafeInteger(offset)||offset<0)
+        return fail('Check the application filters.');
+      const where=[],params=[];
+      if(kind){where.push('kind=?');params.push(kind);}
+      if(status){where.push('status=?');params.push(status);}
+      if(query.trim()){
+        const fields=['id','name','email','topic','kind','note','reply','document'];
+        where.push('('+fields.map(key=>'instr(lower('+key+'), lower(?)) > 0').join(' OR ')+')');
+        params.push(...fields.map(()=>query.trim()));
+      }
+      const clause=where.length?' WHERE '+where.join(' AND '):'';
+      const page=await sql('SELECT * FROM requests'+clause+' ORDER BY created DESC,id LIMIT 31 OFFSET ?',...params,offset).all();
       return send({items:page.results.slice(0,30),more:page.results.length>30});
     }
     const id=path.match(/^\/api\/office\/requests\/([0-9a-f-]{36})$/)?.[1];
@@ -46,13 +62,14 @@ export async function community(request,env,user,owner){
     }
     if(method!=='PUT')return fail('Unsupported action.',405);
     const {status,reply,document,updated}=await request.json();
-    if(!['Received','Under review','Contacted','Completed','Closed'].includes(status)||
+    if(!statuses.includes(status)||!Number.isSafeInteger(updated)||
        !valid(reply,2500,true)||!documents.includes(document)||
        (document&&(status!=='Completed'||!reply.trim())))return fail('Add an approved message and mark completed before issuing a document.');
+    const nextUpdated=Math.max(Date.now(),updated+1);
     const result=await sql('UPDATE requests SET status=?,reply=?,document=?,updated=? WHERE id=? AND updated=?',
-      status,reply.trim(),document,Date.now(),id,updated).run();
+      status,reply.trim(),document,nextUpdated,id,updated).run();
     if(!result.meta.changes)return fail('Request changed. Reload the list.',409);
-    return send({saved:true});
+    return send({saved:true,updated:nextUpdated});
   }
   let identity=user?.userId?{id:'site:'+user.userId,email:user.email,name:user.fullName||'',role:owner?'Owner':'Member'}:null;
   const token=request.headers.get('X-Member-Token');

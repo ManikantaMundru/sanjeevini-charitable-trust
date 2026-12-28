@@ -101,66 +101,132 @@ function uploadPanel(body){
   }));
   body.append(tip);
 }
-async function applications(body,offset=0){
-  body.replaceChildren(node('h2','Applications'),node('p','Handle support, volunteer, internship and sponsorship requests here. Saved updates appear in member dashboards immediately. Use email for guest follow-up.'));
-  const list=node('div');
-  body.append(list);
-  try{
-    const {items,more}=await api('office/requests?offset='+offset);
-    if(!items.length)list.append(node('p','No requests here yet.'));
-    const find=node('input');
-    find.type='search';
-    find.placeholder='Search this page';
-    find.setAttribute('aria-label',find.placeholder);
-    find.oninput=()=>[...list.children].forEach((card,i)=>card.hidden=!JSON.stringify(items[i]||'').toLowerCase().includes(find.value.toLowerCase()));
-    if(items.length)body.insertBefore(find,list);
-    for(const item of items){
-      const row=node('details','','application');
-      row.append(node('summary',item.status+' · '+item.kind+' · '+item.name),
-        node('small',new Date(item.created).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+item.id.slice(0,8)+' · '+(item.account?'Member':'Guest')),
-        node('h3',item.topic),node('p',item.note),node('p',item.email));
-      const form=node('form');
-      function field(key,title,values){
-        const label=node('label',title);
-        const input=node(values?'select':'textarea');
-        if(values)for(const value of values)input.add(new Option(value||'None',value));
-        else{input.rows=5;input.maxLength=2500;}
-        input.name=key;
-        input.value=item[key];
-        label.append(input);
-        form.append(label);
-        return input;
-      }
-      const state=field('status','Status',['Received','Under review','Contacted','Completed','Closed']);
-      const documentType=field('document','Issue a document when completed',['','Participation certificate','Appreciation letter','Impact report']);
-      const response=field('reply','Reply or approved document wording. Include activity details, date and the trust representative’s name.');
-      const msg=node('p');
-      const actions=node('div','','actions');
-      const path='office/requests/'+item.id;
-      const save=node('button','Save response','btn');
-      form.onsubmit=async e=>{
-        e.preventDefault();
-        if(documentType.value&&!confirm('Issue this document to '+item.name+'? Check the name, wording and activity details.'))return;
-        save.disabled=true;
-        try{
-          await api(path,'PUT',{status:state.value,document:documentType.value,reply:response.value,updated:item.updated});
-          await applications(body,offset);
-          status('Response saved. Email delivery is manual.');
-        }catch(e){msg.textContent=e.message;}
-        finally{save.disabled=false;}
-      };
-      actions.append(save,link('Reply by email','mailto:'+encodeURIComponent(item.email).replace('%40','@')+'?subject='+encodeURIComponent('Sanjeevini · '+item.id.slice(0,8))+'&body='+encodeURIComponent(item.reply)));
-      if(item.document)actions.append(button('Print or save PDF',()=>printRecord(item)));
-      actions.append(button('Delete',async()=>{
-        if(!confirm('Delete this request and any associated document permanently?'))return;
-        try{await api(path,'DELETE');await applications(body,offset);}
-        catch(e){msg.textContent=e.message;}
-      },'danger'));
-      form.append(actions,msg);
-      row.append(form);
-      list.append(row);
+function applications(body){
+  const statuses=['Received','Under review','Contacted','Completed','Closed'];
+  const kinds=['Assistance','Volunteer','Internship','Celebration','Participation certificate','Appreciation letter'];
+  const filters=node('form','','request-filters');
+  const find=node('input');
+  Object.assign(find,{type:'search',placeholder:'Reference, name, email or keyword',maxLength:180});
+  const label=node('label','Search all applications');
+  label.append(find);
+  filters.append(label);
+  function filter(title,options){
+    const label=node('label',title);
+    const select=node('select');
+    select.add(new Option('All',''));
+    for(const value of options)select.add(new Option(value,value));
+    label.append(select);
+    filters.append(label);
+    return select;
+  }
+  const kind=filter('Request type',kinds);
+  const state=filter('Status',statuses);
+  const clear=button('Clear',()=>{filters.reset();load();},'text-link');
+  filters.append(node('button','Search','btn'),clear);
+  filters.onsubmit=e=>{e.preventDefault();load();};
+  const results=node('div');
+  body.replaceChildren(node('h2','Applications'),
+    node('p','Members can read saved replies in their dashboard. For guests, use Reply by email to open a draft in your email app.'),
+    filters,results);
+  let version=0;
+  const drafts=new Map();
+  async function load(offset=0,criteria={query:find.value.trim(),kind:kind.value,status:state.value}){
+    const current=++version;
+    const list=node('div');
+    const info=node('p','Loading applications…');
+    info.setAttribute('role','status');
+    results.replaceChildren(info,list);
+    try{
+      const {items,more}=await api('office/requests/search','POST',{...criteria,offset});
+      if(current!==version||!results.isConnected)return;
+      info.textContent=items.length?'Showing '+(offset+1)+'–'+(offset+items.length)+(more?' · More results available':''):
+        'No matching applications.';
+      for(const item of items)list.append(application(item,()=>load(offset&&items.length===1?offset-30:offset,criteria)));
+      const pages=node('div','','actions');
+      if(offset)pages.append(button('Previous page',()=>load(offset-30,criteria),'btn outline'));
+      if(more)pages.append(button('Next page',()=>load(offset+30,criteria),'btn'));
+      results.append(pages);
+    }catch(e){if(current===version)info.textContent=e.message;}
+  }
+  function application(item,refresh){
+    const row=node('details','','application');
+    const summary=node('summary');
+    const title=()=>summary.textContent=item.status+' · '+item.kind+' · '+item.name;
+    title();
+    let draft=drafts.get(item.id);
+    if(draft)row.open=true;
+    row.append(summary,
+      node('small',new Date(item.created).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+item.id.slice(0,8)+' · '+(item.account?'Member':'Guest')),
+      node('h3',item.topic),node('p',item.note),node('p',item.email));
+    const form=node('form');
+    function field(key,title,values){
+      const label=node('label',title);
+      const input=node(values?'select':'textarea');
+      if(values)for(const value of values)input.add(new Option(value||'None',value));
+      else{input.rows=5;input.maxLength=2500;}
+      input.name=key;
+      input.value=(draft||item)[key];
+      label.append(input);
+      form.append(label);
+      return input;
     }
-    if(offset)body.append(button('Previous page',()=>applications(body,offset-30),'btn outline'));
-    if(more)body.append(button('Next page',()=>applications(body,offset+30),'btn'));
-  }catch(e){list.append(node('p',e.message));}
+    const statusField=field('status','Status',statuses);
+    const documentType=field('document','Issue a document when completed',['','Participation certificate','Appreciation letter','Impact report']);
+    const response=field('reply',item.account?'Reply shown in the member dashboard':'Reply for manual email follow-up');
+    const msg=node('p');
+    msg.setAttribute('role','status');
+    const actions=node('div','','actions');
+    const path='office/requests/'+item.id;
+    const save=node('button','Save response','btn');
+    const mail=link('Reply by email','');
+    const print=button('Print or save PDF',()=>printRecord(item));
+    const updateMail=()=>{
+      mail.href='mailto:'+encodeURIComponent(item.email).replace('%40','@')+'?subject='+encodeURIComponent('Sanjeevini · '+item.id.slice(0,8))+'&body='+encodeURIComponent(response.value);
+    };
+    const values=()=>({status:statusField.value,document:documentType.value,reply:response.value,updated:draft?.updated??item.updated});
+    const noteDraft=()=>{
+      msg.textContent='Unsaved response. Save before leaving Applications.';
+      updateMail();
+    };
+    if(draft)noteDraft();
+    else updateMail();
+    form.oninput=()=>{drafts.set(item.id,values());noteDraft();};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const payload=values();
+      if(payload.document&&(payload.status!=='Completed'||!payload.reply.trim())){
+        msg.textContent='Choose Completed and enter the approved document wording first.';
+        return;
+      }
+      if(payload.document&&!confirm('Issue this document to '+item.name+'? Check the name, date, activity and representative.'))return;
+      const controls=[...form.elements,...filters.elements];
+      controls.forEach(control=>control.disabled=true);
+      results.inert=true;
+      try{
+        const result=await api(path,'PUT',payload);
+        Object.assign(item,payload,{updated:result.updated,reply:payload.reply.trim()});
+        draft=null;
+        drafts.delete(item.id);
+        response.value=item.reply;
+        title();
+        updateMail();
+        print.hidden=!item.document;
+        msg.textContent=item.account?'Saved to the member dashboard.':'Saved. Use Reply by email to contact this guest.';
+      }catch(e){msg.textContent=e.message;}
+      finally{
+        results.inert=false;
+        controls.forEach(control=>control.disabled=false);
+      }
+    };
+    print.hidden=!item.document;
+    actions.append(save,mail,print,button('Delete',async()=>{
+      if(!confirm('Delete this request and any associated document permanently?'))return;
+      try{await api(path,'DELETE');drafts.delete(item.id);refresh();}
+      catch(e){msg.textContent=e.message;}
+    },'danger'));
+    form.append(actions,msg);
+    row.append(form);
+    return row;
+  }
+  load();
 }

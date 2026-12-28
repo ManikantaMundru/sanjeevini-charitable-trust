@@ -96,3 +96,16 @@ p{font-size:1rem}
 .tip input{margin:.7rem 0}
 #sections{padding-bottom:.8rem}
 @media(max-width:950px){#sections{padding-bottom:0}}
+
+.request-filters{display:grid;grid-template-columns:minmax(12rem,1.5fr) minmax(10rem,1fr) minmax(9rem,1fr) auto auto;align-items:end;gap:.8rem;margin-bottom:1.4rem}
+.request-filters label,.application label{display:block;min-width:0;font-weight:600}
+.request-filters :is(input,select){height:46px;background-color:white;font-weight:400}
+.request-filters button{min-height:46px}
+.application label+label{margin-top:1rem}
+.application [role=status]{color:#315f43;font-weight:600}
+.application button[hidden]{display:none}
+@media(max-width:1150px){
+  .request-filters{grid-template-columns:1fr 1fr}
+  .request-filters label:first-child{grid-column:1/-1}
+}
+@media(max-width:520px){.request-filters{grid-template-columns:minmax(0,1fr)}}
