@@ -1,6 +1,9 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { handle, isEditor } from '../backend.mjs';
 
+import {deliverMail,mailEnabled} from '../ledger.mjs';
+import {recoverPayments} from '../payments.mjs';
+
 let issuer;
 let keys;
 
@@ -69,21 +72,38 @@ async function authenticate(request, env) {
   return { userId: 'access:' + payload.sub, email: payload.email };
 }
 
-export default {
-  async fetch(request, env) {
-    const user = await authenticate(request, env).catch(verificationError);
-    if (user instanceof Response) return user;
-
-    const url = new URL(request.url);
-    const path = url.pathname;
-    // Cloudflare still gates the entire preview. When Firebase is configured,
-    // visiting it must not silently sign the tester into a member account.
-    const memberRoute = path === '/api/member' || path === '/api/requests';
-    if (memberRoute && env.FIREBASE_PROJECT_ID && env.FIREBASE_APP_ID && env.FIREBASE_API_KEY) {
-      return handle(request, env, null);
+export async function serve(request,bindings,ctx,production=false) {
+    const env={...bindings,STAGING:!production};
+    const url=new URL(request.url);
+    const path=url.pathname;
+    const admin=production&&url.hostname==='admin.sanjeevinicharitabletrust.in';
+    const publicSite=production&&!admin;
+    let user=null;
+    if(publicSite){
+      if(!['sanjeevinicharitabletrust.in','www.sanjeevinicharitabletrust.in'].includes(url.hostname))return new Response('Unknown host',{status:404});
+      if(url.hostname==='sanjeevinicharitabletrust.in'&&request.method==='GET'){
+        url.hostname='www.sanjeevinicharitabletrust.in';
+        return Response.redirect(url.href,302);
+      }
+      if(['/admin','/admin/','/editor.html'].includes(path))return Response.redirect('https://admin.sanjeevinicharitabletrust.in/admin',302);
+      if(env.PUBLIC_ENABLED!=='yes'&&path!=='/api/razorpay/webhook')return closed(503,'NOT-OPEN','The site is being prepared.');
+      if((path==='/'||path==='/homepage.html')&&!await env.BUCKET.head('site/published.json'))
+        return closed(503,'CONTENT','Please check back soon.');
+    }else{
+      user=await authenticate(request,env).catch(verificationError);
+      if(user instanceof Response)return user;
+      if(admin&&!isEditor(user,env))return closed(403,'EDITOR','Trust office access required.');
     }
-    if (path === '/api/transfers' && request.method === 'POST') return handle(request, { ...env, STAGING: true }, user);
-    if (path.startsWith('/api/')) return handle(request, env, user);
+    const memberRoute=['/api/member','/api/requests','/api/giving/orders'].includes(path)||
+      (path==='/api/transfers'&&request.method==='POST');
+    if(path.startsWith('/api/')){
+      const separate=memberRoute&&(production||(env.FIREBASE_PROJECT_ID&&env.FIREBASE_APP_ID&&env.FIREBASE_API_KEY));
+      const response=await handle(request,env,separate?null:user);
+      if(ctx&&mailEnabled(env)&&request.method!=='GET'&&response.ok){
+        ctx.waitUntil(deliverMail(env).catch(()=>console.warn('Mail queued for scheduled retry.')));
+      }
+      return response;
+    }
 
     if (path === '/admin' || path === '/admin/' || path === '/editor.html') {
       if (!env.TRUST_EDITOR_EMAIL?.trim()) {
@@ -96,9 +116,16 @@ export default {
     const asset = await env.ASSETS.fetch(new Request(url, request));
     const response = new Response(asset.body, asset);
     response.headers.set('Cache-Control', 'private, no-store');
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    if(!publicSite)response.headers.set('X-Robots-Tag','noindex, nofollow');
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'");
     return response;
-  }
+}
+
+export async function scheduledTasks(env){
+  await Promise.all([deliverMail(env),recoverPayments(env)]);
+}
+export default {
+  fetch:(request,env,ctx)=>serve(request,env,ctx,false),
+  scheduled:(_event,env)=>scheduledTasks({...env,STAGING:true})
 };

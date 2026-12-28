@@ -1,3 +1,6 @@
+import {history,notifyRequest,ready,sql as query} from './ledger.mjs';
+import {checkoutEnabled,startOrder} from './payments.mjs';
+import {reportTransfer} from './transfers.mjs';
 // Member identities never grant trust-office access.
 const send = (body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const fail = (error,status=400)=>send({error},status);
@@ -28,7 +31,7 @@ export async function community(request,env,user,owner){
   const config=apiKey&&projectId&&appId?{apiKey,projectId,appId,authDomain:projectId+'.firebaseapp.com'}:null;
   if(path==='/api/config'&&method==='GET'){
     const {PICKER_KEY:key,GOOGLE_CLIENT_ID:client,PICKER_APP_ID:app}=env;
-    return send({firebase:config,drive:owner&&key&&client&&app?{key,client,app}:null});
+    return send({checkout:checkoutEnabled(env),firebase:config,drive:owner&&key&&client&&app?{key,client,app}:null});
   }
   if(!db)return fail('Member services are temporarily unavailable.',503);
   const sql=(s,...params)=>db.prepare(s).bind(...params);
@@ -69,6 +72,8 @@ export async function community(request,env,user,owner){
     const result=await sql('UPDATE requests SET status=?,reply=?,document=?,updated=? WHERE id=? AND updated=?',
       status,reply.trim(),document,nextUpdated,id,updated).run();
     if(!result.meta.changes)return fail('Request changed. Reload the list.',409);
+    const item=await sql('SELECT id,account,email,status,updated FROM requests WHERE id=?',id).first();
+    await notifyRequest(env,item,false);
     return send({saved:true,updated:nextUpdated});
   }
   let identity=user?.userId?{id:'site:'+user.userId,email:user.email,name:user.fullName||'',role:owner?'Owner':'Member'}:null;
@@ -78,6 +83,11 @@ export async function community(request,env,user,owner){
     const person=(await firebase(config,'lookup',token))?.users?.[0];
     if(!person?.localId||!person.emailVerified||person.disabled)return fail('Please sign in again.',401);
     identity={id:'firebase:'+person.localId,email:person.email,name:person.displayName||'',role:'Member'};
+  }
+  if(method==='POST'&&(path==='/api/transfers'||path==='/api/giving/orders')){
+    if(!await throttle(request,db))return fail('Please try again in ten minutes.',429);
+    if(path==='/api/transfers')return reportTransfer(request,env,identity);
+    return startOrder(request,env,identity);
   }
   const profile=identity?await sql('SELECT name,city,phone,events,updates FROM accounts WHERE id=?',identity.id).first():null;
   if(path==='/api/requests'&&method==='POST'){
@@ -91,13 +101,14 @@ export async function community(request,env,user,owner){
     const id=crypto.randomUUID(),now=Date.now();
     await sql('INSERT INTO requests (id,account,name,email,kind,topic,note,created,updated,status,reply,document) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
       id,identity?.id||null,name.trim(),contact.trim(),kind,topic.trim(),note.trim(),now,now,'Received','','').run();
+    await notifyRequest(env,{id,email:contact.trim(),status:'Received',updated:now},true);
     return send({reference:id.slice(0,8),tracked:!!identity},201);
   }
   if(path!=='/api/member')return fail('Unknown service.',404);
   if(!identity)return method==='GET'?send({identity:null}):fail('Sign in first.',401);
   if(method==='GET'){
     const {results}=await sql('SELECT id,kind,topic,name,created,updated,status,reply,document FROM requests WHERE account=? ORDER BY created DESC',identity.id).all();
-    return send({identity:{email:identity.email,name:identity.name,role:identity.role,external:!!token},profile,requests:results});
+    return send({identity:{email:identity.email,name:identity.name,role:identity.role,external:!!token},profile,requests:results,donations:await history(env,identity.id)});
   }
   if(method==='PUT'){
     const {name,city,phone,events,updates}=await request.json();
@@ -107,8 +118,9 @@ export async function community(request,env,user,owner){
   }
   if(method==='DELETE'){
     if((await request.json()).confirm!=='DELETE')return fail('Confirm deletion first.');
+    await ready(env);
     if(token&&!await firebase(config,'delete',token))return fail('Sign in again before deleting this account.',401);
-    await db.batch([sql('DELETE FROM requests WHERE account=?',identity.id),sql('DELETE FROM accounts WHERE id=?',identity.id)]);
+    await db.batch([query(env,'UPDATE donations SET account=NULL WHERE account=?',identity.id),sql('DELETE FROM requests WHERE account=?',identity.id),sql('DELETE FROM accounts WHERE id=?',identity.id)]);
     return send({deleted:true});
   }
   return fail('Unsupported action.',405);

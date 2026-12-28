@@ -1,4 +1,5 @@
-import { manageTransfers, reportTransfer } from './transfers.mjs';
+import {statistics,register,verifyOrder,webhook} from './payments.mjs';
+import { manageTransfers } from './transfers.mjs';
 import { community, throttle } from './community.mjs';
 // The hosting gateway supplies the identity. Never trust identity from the browser body.
 export function isEditor(user, env) {
@@ -56,6 +57,41 @@ function linked(data, path) {
   return !!data && (data.trustees.some(t=>t.image === path) || data.giving?.[0]?.qr===path || data.documents.some(d=>d.file === path) ||
     data.stories.some(p=>p.image === path) || data.posts.some(p=>p.image === path) || data.photos.some(p=>p[0] === path));
 }
+// One-time, owner-initiated import. Only published, referenced media can cross environments.
+async function importPublished(request,env){
+  const source=env.STAGING_SOURCE;
+  const target=env.BUCKET;
+  if(env.STAGING!==false||!source||env.PUBLIC_ENABLED==='yes')return problem('Import unavailable.',404);
+  if(await target.head(publishedKey)||await target.head('site/draft.json'))return problem('Production already has content.',409);
+  const {offset=0,revision}=await request.json();
+  const snapshot=await current(source);
+  if(!snapshot.data||!valid(snapshot.data))return problem('Publish an approved copy on staging first.');
+  if(!Number.isSafeInteger(offset)||offset<0||(offset&&snapshot.revision!==revision))return problem('Content changed. Restart the import.',409);
+  const data=snapshot.data;
+  delete data.pending;
+  for(const key of ['locations','posts','volunteers','events'])data[key]=(data[key]||[]).filter(entry=>!entry.sample);
+  if(!valid(data))return problem('Check that staging includes a verified location and valid content.');
+  const paths=new Set([
+    ...data.trustees.map(t=>t.image),...data.documents.map(d=>d.file),data.giving?.[0]?.qr,
+    ...data.stories.map(p=>p.image),...data.posts.map(p=>p.image),...data.photos.map(p=>p[0])
+  ].filter(path=>uploadName.test(path)));
+  const files=[...paths];
+  if(offset>files.length)return problem('Invalid starting position.');
+  const batch=files.slice(offset,offset+12);
+  for(const path of batch){
+    const key='media/'+path.split('/').pop();
+    const file=await source.get(key);
+    if(!file)return problem('A published file is missing. Check staging before retrying.',409);
+    const written=await target.put(key,file.body,{httpMetadata:file.httpMetadata,onlyIf:{etagDoesNotMatch:'*'}});
+    if(!written&&(await target.head(key))?.etag!==file.etag)return problem('A production file differs. Check storage before retrying.',409);
+  }
+  const next=offset+batch.length;
+  if(next===files.length){
+    const draft=await target.put('site/draft.json',JSON.stringify({base:'initial',data}),{onlyIf:{etagDoesNotMatch:'*'}});
+    if(!draft)return problem('A draft was saved during import. Reload to review it.',409);
+  }
+  return json({next,total:files.length,revision:snapshot.revision});
+}
 async function upload(request, bucket) {
   const limit = 10 * 1024 * 1024;
   if (Number(request.headers.get('content-length')) > limit) return problem('File exceeds 10 MB.',413);
@@ -89,18 +125,27 @@ export async function handle(request, env, user) {
   const bucket = env.BUCKET;
   const editor = isEditor(user,env);
   if (!bucket) return problem('Storage is unavailable. Please try again later.',503);
+  if(path==='/api/razorpay/webhook'){
+    try{return await webhook(request,env);}catch{return problem('Could not reconcile payment.',503);}
+  }
   if (method !== 'GET' && (request.headers.get('x-trust-request') !== '1' ||
       (request.headers.has('origin') && request.headers.get('origin') !== url.origin))) return problem('Reload the site and try again.',403);
   try {
+    if(path==='/api/office/statistics'||path==='/api/office/donations'){
+      if(!editor)return problem('Owner access required.',403);
+      if(method!=='GET')return problem('Unsupported action.',405);
+      return path.endsWith('statistics')?await statistics(env):await register(request,env);
+    }
+    if(path==='/api/giving/verify'&&method==='POST')return await verifyOrder(request,env);
+    if(path==='/api/giving/orders'&&method==='POST')return await community(request,env,user,editor);
     if (/^\/api\/(member|requests|config|office)(\/|$)/.test(path))return await community(request,env,user,editor);
     if (path === '/api/content' && method === 'GET') return json(await current(bucket));
     if(path==='/api/transfers'&&method==='POST'){
-      if(!await throttle(request,env.DB))return problem('Please try again in ten minutes.',429);
-      return await reportTransfer(request,bucket,env.STAGING===true);
+      return await community(request,env,user,editor);
     }
     if(path==='/api/transfers'||path.startsWith('/api/transfers/')){
       if(!editor)return problem('Owner access required.',403);
-      return await manageTransfers(request,bucket);
+      return await manageTransfers(request,env);
     }
     if (path === '/api/enquiries' && method === 'POST') return await throttle(request,env.DB)?await submit(request,bucket):problem('Please try again later.',429);
     if (uploadName.test(path) && method === 'GET') {
@@ -113,6 +158,7 @@ export async function handle(request, env, user) {
         'content-security-policy':"default-src 'none'; sandbox"}});
     }
     if (!editor) return problem('Sign in with the site owner account to manage this content.',403);
+    if(path==='/api/import-published'&&method==='POST')return await importPublished(request,env);
     if (path === '/api/draft' && method === 'GET') return json(await current(bucket,'site/draft.json'));
     if (path === '/api/upload' && method === 'POST') return await upload(request,bucket);
     if (['/api/content','/api/draft'].includes(path) && method === 'PUT') {
@@ -123,6 +169,8 @@ export async function handle(request, env, user) {
       const onlyIf = revision === 'initial' ? {etagDoesNotMatch:'*'} : {etagMatches:revision};
       const draft = path === '/api/draft';
       if(!draft){
+        if(env.STAGING===false&&['locations','volunteers','posts','events'].some(key=>data[key]?.some(item=>item.sample)))
+          return problem('Remove sample entries or replace them with approved information before publishing.');
         const awaiting = new Set((data.pending||[]).map(row=>row[0]));
         if([...awaiting].some(file=>linked(data,file)))return problem('Approve pending photos before using them.');
         delete data.pending;

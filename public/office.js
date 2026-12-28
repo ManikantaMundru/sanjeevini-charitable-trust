@@ -303,7 +303,7 @@ function applications(body){
         title();
         updateMail();
         print.hidden=!item.document;
-        msg.textContent=item.account?'Saved to the member dashboard.':'Saved. Use Reply by email to contact this guest.';
+        msg.textContent=item.account?'Saved to the member dashboard.':'Saved. Use Reply by email for personal follow-up.';
       }catch(e){msg.textContent=e.message;}
       finally{
         results.inert=false;
@@ -348,30 +348,44 @@ function transferQueue(body){
       tools.append(download);
     }
     tools.append(link('Email donor','mailto:'+encodeURIComponent(item.email).replace('%40','@')+'?subject='+encodeURIComponent('Sanjeevini transfer · '+ref)));
+    const confirmation=node('label','Bank reference matched against statement');
+    const reference=node('input');
+    reference.maxLength=80;
+    reference.value=item.transaction||'';
+    confirmation.append(reference);
     const field=node('label','Review status');
     const select=node('select');
     for(const value of ['Pending review','Needs follow-up','Verified'])select.add(new Option(value,value));
     select.value=item.status;
+    select.onchange=()=>confirmation.hidden=select.value!=='Verified'||!!item.receipt;
+    select.onchange();
+    select.disabled=!!item.receipt;
     field.append(select);
     const msg=node('p');
     msg.setAttribute('role','status');
     async function update(remove){
-      if(remove&&!confirm('Permanently delete this report and its receipt?'))return;
+      if(remove&&!confirm('Delete this submission and uploaded file? Verified donations and issued receipts are retained.'))return;
       const status=select.value;
+      if(!remove&&status==='Verified'&&!reference.value.trim()){
+        msg.textContent='Enter the transaction reference from your bank first.';reference.focus();return;
+      }
       if(!remove&&status==='Verified'&&!confirm(item.test?'Mark this fictional test report as verified?':'Have you matched the amount and transaction in the trust’s own bank records?'))return;
       row.inert=true;
       try{
-        const result=await api(path,remove?'DELETE':'PUT',{status,revision:item.revision});
+        const result=await api(path,remove?'DELETE':'PUT',{status,revision:item.revision,bankReference:reference.value.trim()});
         if(remove){row.remove();empty();return;}
         Object.assign(item,result);
         label();
-        msg.textContent='Review status saved.';
+        msg.textContent=result.receipt?'Receipt issued · '+result.receipt:'Review status saved.';
+        if(result.receipt){select.disabled=true;confirmation.hidden=true;actions.firstChild.disabled=true;}
       }catch(error){msg.textContent=error.message;}
       finally{row.inert=false;}
     }
     const actions=node('div','','actions');
     actions.append(button('Save status',()=>update(false),'btn'),button('Delete report',()=>update(true),'danger'));
-    row.append(tools,field,actions,msg);
+    actions.firstChild.disabled=!!item.receipt;
+    if(item.receipt)msg.textContent='Receipt issued · '+item.receipt;
+    row.append(tools,field,confirmation,actions,msg);
     return row;
   }
   function empty(){
@@ -388,6 +402,105 @@ function transferQueue(body){
       empty();
     }catch(e){if(list.isConnected)status(e.message);}
     finally{more.disabled=false;more.textContent=cursor?'Load more':'Retry';}
+  }
+  load();
+}
+
+async function officeStats(body){
+  const panel=node('section','','office-stats');
+  const heading=node('div','','bar-actions');
+  const load=button('Refresh',renderStats,'text-link');
+  const content=node('div');
+  heading.append(node('h3','Donations and applications'),load);
+  panel.append(heading,content);
+  body.append(panel);
+  async function renderStats(){
+    load.disabled=true;
+    try{
+      const {totals,requests,mail,settings}=await api('office/statistics');
+      if(!panel.isConnected)return;
+      const gifts=totals.filter(r=>!!r.test===settings.staging);
+      const sum=(rows,key='count')=>rows.reduce((n,r)=>n+r[key],0);
+      const net=sum(gifts,'total');
+      const verified=sum(gifts.filter(r=>['Verified','Partially refunded'].includes(r.status)));
+      const pending=sum(gifts.filter(r=>r.status==='Pending review'||r.status==='Needs follow-up'));
+      const active=sum(requests.filter(r=>!['Closed','Completed'].includes(r.status)));
+      const chart=node('div','','chart');
+      for(const [title,value,key] of [
+        ['Donations after refunds','₹'+(net/100).toLocaleString('en-IN'),'donations'],
+        ['Verified donations',verified,'donations'],['Transfers to review',pending,'transfers'],
+        ['Applications',sum(requests),'requests'],['Open applications',active,'requests'],
+        ['Completed',sum(requests.filter(r=>r.status==='Completed')),'requests']
+      ]){
+        const tile=button(title,()=>go(key));
+        tile.prepend(node('strong',String(value)));
+        chart.append(tile);
+      }
+      const breakdown=node('div','','office-breakdown');
+      for(const [title,rows,key] of [['Net by method',gifts,'method'],['Applications by type',requests,'kind']]){
+        const block=node('article');
+        block.append(node('h3',title));
+        for(const field of new Set(rows.map(r=>r[key]))){
+          const group=rows.filter(r=>r[key]===field);
+          const value=key==='method'?'₹'+(sum(group,'total')/100).toLocaleString('en-IN'):sum(group);
+          const line=node('div',field);
+          line.append(node('strong',String(value)));
+          block.append(line);
+        }
+        if(!rows.length)block.append(node('p','No records yet.'));
+        breakdown.append(block);
+      }
+      const note=node('p',settings.staging?'Test data only · No live donations included.':'All time · Verified payments less refunds.');
+      const service=node('div','','tip');
+      service.append(node('strong','Service settings'),
+        node('p','Razorpay checkout · '+(settings.razorpay?'Configured':'Keys needed')+' · Webhook secret '+(settings.webhook?'set':'missing')),
+        node('p',settings.email?'Email configured · '+mail.queued+' pending, including '+mail.failed+' failed'+(settings.staging?' · Test delivery to owner only':''):'Email setup needed · Add a sender and Resend key.'));
+      if(settings.canImport&&revision==='initial'&&draftRevision==='initial'){
+        service.append(button('Import published staging content as a draft',async()=>{
+          if(dirty()||busy)return status('Reload before importing. Unsaved changes would be lost.');
+          if(!confirm('Copy the published staging content and its approved media to a private draft? Review bank details, names and permissions before publishing.'))return;
+          busy=true;
+          toolbar();
+          let offset=0,sourceRevision;
+          try{
+            while(true){
+              const page=await api('import-published','POST',{offset,revision:sourceRevision});
+              status('Imported '+page.next+' of '+page.total+' media files');
+              if(page.next===page.total)break;
+              if(page.next<=offset)throw Error('Import interrupted. Retry from the overview.');
+              offset=page.next;sourceRevision=page.revision;
+            }
+            busy=false;
+            location.reload();
+          }catch(error){busy=false;toolbar();status(error.message);}
+        },'btn'));
+      }
+      content.replaceChildren(note,chart,breakdown,service);
+    }catch(e){content.textContent='Could not load statistics. '+e.message;}
+    finally{load.disabled=false;}
+  }
+  renderStats();
+}
+function donationRegister(body){
+  const list=node('div');
+  const more=button('Load more',load,'btn outline');
+  let offset=0;
+  body.append(node('h2','Donations'),node('p','Only verified donations have receipts. Use Transfer proofs to review bank and UPI submissions.'),list,more);
+  async function load(){
+    more.disabled=true;
+    try{
+      const result=await api('office/donations?offset='+offset);
+      for(const d of result.items){
+        const card=giftCard(d);
+        card.prepend(node('div',d.name+' · '+d.email));
+        if(d.reference)card.append(node('small','Reference '+d.reference.replace(/^transfer:/,'')));
+        list.append(card);
+      }
+      offset+=result.items.length;
+      if(!offset)list.append(node('p','No donations yet.'));
+      more.hidden=!result.more;
+    }catch(e){status(e.message);}
+    finally{more.disabled=false;}
   }
   load();
 }

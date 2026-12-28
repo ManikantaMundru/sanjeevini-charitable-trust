@@ -175,3 +175,7 @@ label.tick input{width:auto;accent-color:var(--green)}
   .gift-choice button{font-size:.86rem}
   #transfer-proof{padding:.85rem}
 }
+.online-checkout label{display:block;margin:1rem 0}
+.donation-entry{padding:1rem 1.15rem;margin:.85rem 0;border:1px solid var(--line);border-radius:1rem;background:white;overflow-wrap:anywhere}
+.donation-entry small,.donation-entry>strong,.donation-entry button{display:block;margin:.35rem 0}
+.donation-entry>strong{font-size:1.1rem;color:var(--green)}

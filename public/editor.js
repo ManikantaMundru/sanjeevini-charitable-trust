@@ -45,7 +45,7 @@ const schemas={
   pending:['Review photos','These photos remain private until approved and published. Remove to reject, or edit the caption and album first.',[
     [1,'Caption','area',200],[2,'Event album','album',100]
   ],0,500],
-  profile:['Trust details','Update the introduction, contact details and donation appeal. The payment destination is fixed in the code.',[
+  profile:['Trust details','Update the introduction, contact details and donation appeal. Use Donation methods to manage UPI and bank details.',[
     ['welcome','Welcome line','text',900],['heading','About heading','text',900],['emphasis','About emphasis','text',900],
     ['intro','Introduction','area',900],['about','About the trust','area',900],
     ['phone','Phone with country code','tel',25],['email','Contact email','email',180],
@@ -97,7 +97,7 @@ function toolbar() {
     JSON.stringify(live)===saved?'Up to date':'Draft saved';
   $('storage').textContent='Private site · Owner access';
   $('undo').disabled=busy||!historyStack.length;
-  $('publish').disabled=busy||!data||JSON.stringify({...data,pending:[]})===JSON.stringify(live);
+  $('publish').disabled=busy||!data||(revision!=='initial'&&JSON.stringify({...data,pending:[]})===JSON.stringify(live));
   $('preview').href=draftRevision==='initial'&&!dirty()?'/':'/?preview=1';
   $('preview').textContent=conflict?'Preview older draft':'Preview';
   $('save').disabled=busy||!data||(!changed&&!conflict&&draftRevision!=='initial');
@@ -126,12 +126,12 @@ function navigation() {
   const previous=nav.scrollLeft;
   nav.replaceChildren();
   for(const [title,keys] of Object.entries({
-    Office:['overview','requests','transfers','inbox'],Website:['profile','stories','programmes','locations','statistics'],
+    Office:['overview','requests','donations','transfers','inbox'],Website:['profile','stories','programmes','locations','statistics'],
     Community:['events','posts','photos','pending','volunteers','quotes'],Trust:['trustees','documents','giving']
   })) {
     nav.append(node('h3',title));
     for(const k of keys){
-      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':k==='requests'?'Applications':k==='transfers'?'Transfer proofs':'Enquiries'),()=>go(k));
+      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':k==='requests'?'Applications':k==='donations'?'Donations':k==='transfers'?'Transfer proofs':'Enquiries'),()=>go(k));
       b.setAttribute('aria-current',String(section===k));
       if(data[k]) b.append(node('small',data[k].length));
       nav.append(b);
@@ -141,6 +141,8 @@ function navigation() {
 }
 function overview(body) {
   body.append(node('h2','Trust office'),node('p','Edit the website here. Save a draft to preview it privately, then publish to update the current site.'));
+  officeStats(body);
+  body.append(node('h3','Website content'));
   const chart=node('div','','chart');
   for(const k of ['locations','events','posts','photos','quotes','documents']) {
     const b=button(schemas[k][0],()=>go(k));
@@ -190,6 +192,7 @@ function render() {
   }
   if(section==='overview') return overview(body);
   if(section==='requests')return applications(body);
+  if(section==='donations')return donationRegister(body);
   if(section==='transfers')return transferQueue(body);
   if(section==='inbox')return inbox(body);
   const [title,description,,min=0,max=100]=schemas[section];

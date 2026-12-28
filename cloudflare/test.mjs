@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import worker from './worker.mjs';
+import production from './production.mjs';
 
 // No external requests or production credentials.
 const { publicKey, privateKey } = await generateKeyPair('RS256');
@@ -66,12 +67,25 @@ await checkCode(browser(member), 403, 'EDITOR');
 await checkCode(browser(owner, 'bad-assertion'), 403, 'TOKEN');
 await checkCode(browser(await sign(env.TRUST_EDITOR_EMAIL, 'different')), 403, 'AUD');
 await checkCode(browser('invalid'), 403, 'TOKEN');
+const live={...env,PUBLIC_ENABLED:'yes',BUCKET:{...env.BUCKET,head:async()=>({})}};
+const visit=(host,path,token='',bindings=live)=>production.fetch(new Request(
+  'https://'+host+'.sanjeevinicharitabletrust.in'+path,{headers:{'Cf-Access-Jwt-Assertion':token}}),bindings);
+assert.equal((await visit('www','/')).status,200);
+assert.equal((await visit('www','/','',{...live,PUBLIC_ENABLED:''})).status,503);
+assert.equal((await visit('www','/','',{...live,BUCKET:{head:async()=>null}})).status,503);
+assert.equal((await visit('www','/admin')).status,302);
+assert.equal((await visit('www','/api/office/statistics',owner)).status,403);
+assert.equal((await visit('www','/api/draft',owner)).status,403);
+assert.equal((await visit('admin','/admin')).status,403);
+assert.equal((await visit('admin','/admin',member)).status,403);
+assert.equal((await visit('admin','/admin',owner)).status,200);
+assert.equal((await visit('unknown','/')).status,404);
 // Firebase and Access have separate identities, even with the same email.
 const withFirebase = {
   ...env,
   FIREBASE_PROJECT_ID: 'demo', FIREBASE_APP_ID: 'test', FIREBASE_API_KEY: 'fake',
   DB: { prepare() {
-    return { bind() { return this; }, first: async () => null, all: async () => ({ results: [] }) };
+    return { bind() { return this; }, run: async () => ({meta:{changes:0}}), first: async () => null, all: async () => ({ results: [] }) };
   } }
 };
 const memberInfo = async settings => (await request('/api/member', owner, settings)).json();
@@ -100,3 +114,5 @@ console.log('Private preview, signed identities, roles, assets and API checks pa
 
 // Include the private transfer workflow in the existing Workers build command.
 await import('./transfers.test.mjs');
+await import('./payments.test.mjs');
+await import('./import.test.mjs');

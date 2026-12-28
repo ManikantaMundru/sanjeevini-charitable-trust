@@ -7,7 +7,7 @@ function printRecord(entry){
   const logo=new Image();
   logo.src='/tree.svg';
   sheet.append(logo);
-  for(const [tag,text] of [['h2','Sanjeevini Charitable Trust'],['h1',entry.document],['h2',entry.name],['p',entry.topic],['p',entry.reply],['small','Issued '+new Date(entry.updated).toLocaleDateString('en-IN')+' · Reference '+entry.id.slice(0,8)]]){
+  for(const [tag,text] of [['h2','Sanjeevini Charitable Trust'],['h1',entry.document],['h2',entry.name],['p',entry.topic],['p',entry.reply],['small','Issued '+new Date(entry.updated).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})+(entry.gift?'':' · Reference '+entry.id.slice(0,8))]]){
     const part=document.createElement(tag);
     part.textContent=text;
     sheet.append(part);
@@ -18,6 +18,33 @@ function printRecord(entry){
   window.print();
   sheet.remove();
   dialog?.showModal();
+}
+function giftCard(donation){
+  const card=document.createElement('article');
+  card.className='donation-entry';
+  const amount='₹'+(donation.paise/100).toLocaleString('en-IN',{minimumFractionDigits:2});
+  const date=new Date(donation.verified||donation.created).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium'});
+  const title=document.createElement('strong');
+  title.textContent=(donation.test?'TEST · ':'')+amount+' · '+donation.status;
+  const detail=document.createElement('div');
+  detail.textContent=donation.method+' · '+date+(donation.refunded?' · ₹'+(donation.refunded/100).toLocaleString('en-IN')+' refunded':'');
+  card.append(title,detail);
+  if(donation.receipt){
+    const number=document.createElement('small');
+    number.textContent=donation.receipt;
+    const print=document.createElement('button');
+    print.type='button';
+    print.className='text-link';
+    print.textContent='Print receipt or save PDF';
+    print.onclick=()=>printRecord({
+      document:(donation.test?'TEST · ':'')+'Donation receipt',name:donation.name,
+      topic:amount+' · '+donation.method,updated:donation.verified,id:donation.receipt,
+      reply:'Receipt '+donation.receipt+'\nThank you for supporting our work.\nPayment acknowledgement only. This is not a tax certificate.',
+      gift:true
+    });
+    card.append(number,print);
+  }
+  return card;
 }
 function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}){
   const el=id=>document.getElementById(id);
@@ -106,6 +133,101 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   if(simulation&&!preview)online.querySelector('a').onclick=event=>{
     if(!confirm('This opens the live Razorpay page in a new tab. Do not make a payment while testing. Continue?'))event.preventDefault();
   };
+  const fallback=[...online.childNodes];
+  online.replaceChildren(element('p',preview?'Checkout is disabled in draft previews.':'Loading payment options…'));
+  function checkoutForm(){
+    const form=element('form',null,'online-checkout');
+    function field(labelText,type,name,limit){
+      const input=element('input');
+      Object.assign(input,{type,name,required:true,maxLength:limit});
+      const label=element('label',labelText);
+      label.append(input);
+      form.append(label);
+      return input;
+    }
+    const amount=field('Donation amount (₹)','number','amount',12);
+    Object.assign(amount,{min:1,step:1,inputMode:'numeric'});
+    const name=field('Name for the receipt','text','name',80);
+    const email=field('Email for your receipt','email','email',180);
+    name.autocomplete='name';
+    email.autocomplete='email';
+    function prefill(){
+      if(member.identity){
+        if(!name.value)name.value=member.profile?.name||member.identity.name||'';
+        email.value=member.identity.email;
+        email.readOnly=true;
+      }
+    }
+    prefill();
+    choices[0].addEventListener('click',prefill);
+    el('donate').addEventListener('focusin',prefill);
+    form.addEventListener('focusin',prefill);
+    const submit=element('button',simulation?'Open Razorpay test checkout':'Continue to Razorpay','btn');
+    submit.type='submit';
+    const status=element('p','','note');
+    status.setAttribute('role','status');
+    form.append(element('p',simulation?'Test payments only. Use fictional details.':
+      'A receipt is issued after payment verification. Sign in first to include this donation in your dashboard.','note'),submit);
+    online.replaceChildren(form,status);
+    async function checkoutScript(){
+      if(window.Razorpay)return;
+      await new Promise((resolve,reject)=>{
+        const script=element('script');
+        script.src='https://checkout.razorpay.com/v1/checkout.js';
+        script.onload=resolve;
+        script.onerror=()=>{script.remove();reject(Error('Could not load Razorpay. Check your connection.'));};
+        document.head.append(script);
+      });
+    }
+    function show(){
+      if(!el('donate').open)openDialog('donate');
+      selectMethod(choices[0]);
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      submit.disabled=true;
+      status.textContent='Preparing checkout…';
+      try{
+        await checkoutScript();
+        const order=await api('giving/orders','POST',{amount:amount.valueAsNumber,name:name.value,email:email.value});
+        if(!el('donate').open||online.hidden){submit.disabled=false;status.textContent='';return;}
+        let processing=false;
+        const checkout=new window.Razorpay({
+          key:order.key,order_id:order.order,amount:order.amount,currency:'INR',
+          name:'Sanjeevini Charitable Trust',description:'Donation',
+          prefill:{name:name.value,email:order.email},theme:{color:'#175439'},
+          modal:{ondismiss:()=>{
+            if(processing)return;
+            show();submit.disabled=false;
+            status.textContent='Checkout closed. Check your payment status before trying again.';
+          }},
+          handler:async response=>{
+            processing=true;
+            show();
+            status.textContent='Verifying payment…';
+            try{
+              const result=await api('giving/verify','POST',response);
+              if(result.donation?.receipt){
+                form.hidden=true;
+                status.textContent='Thank you. Your donation is verified.';
+                const card=giftCard(result.donation);
+                const again=action('Make another donation',()=>{
+                  form.reset();form.hidden=false;submit.disabled=false;
+                  status.textContent='';card.remove();again.remove();prefill();
+                },'text-link');
+                online.append(card,again);
+                return;
+              }
+            }catch{/* The provider webhook can still complete a captured order. */}
+            status.textContent='Verification pending. Please do not pay again. Keep payment reference '+response.razorpay_payment_id+' and contact the trust if you need help.';
+          }
+        });
+        el('donate').close();
+        checkout.open();
+      }catch(e){show();status.textContent=e.message;submit.disabled=false;}
+    };
+  }
   function setupTransfers(){
     const panel=el('other-payments');
     const routes=element('div','','transfer-routes');
@@ -184,6 +306,12 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     amount.oninput=update;
     const proof=el('transfer-proof'),form=el('transfer-form'),status=el('transfer-status');
     const submit=form.querySelector('button');
+    proof.addEventListener('toggle',()=>{
+      if(!proof.open||!member.identity)return;
+      form.elements.name.value ||= member.profile?.name||member.identity.name||'';
+      form.elements.email.value=member.identity.email;
+      form.elements.email.readOnly=true;
+    });
     const file=form.elements.proof;
     if(preview){
       submit.disabled=true;
@@ -208,7 +336,9 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
       form.inert=panel.inert=true;
       status.textContent='Sending proof…';
       try{
-        const response=await fetch('/api/transfers',{method:'POST',headers:{'X-Trust-Request':'1'},body});
+        const headers={'X-Trust-Request':'1'};
+        if(auth?.currentUser)headers['X-Member-Token']=await auth.currentUser.getIdToken();
+        const response=await fetch('/api/transfers',{method:'POST',headers,body});
         const result=await response.json();
         if(!response.ok||!result.reference)throw Error(result.error||'Please try again.');
         form.reset();
@@ -231,7 +361,7 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   }
   setupTransfers();
   function login(){
-    dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests, receive reports and manage your profile. You can browse and donate without signing in.'));
+    dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests and donations, save receipts and manage your profile. You can browse and donate without signing in.'));
     const status=element('p',authError,'note');
     if(auth){
       const google=action('Continue with Google',async()=>{
@@ -307,6 +437,9 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
       const answered=requests.filter(x=>x.reply||x.status!=='Received').length;
       if(answered)dashboard.append(element('p','Updates on '+answered+' of your requests.','note'));
     }
+    dashboard.append(element('h3','My donations'));
+    if(!member.donations?.length)dashboard.append(element('p','Gifts made while signed in appear here after checkout or transfer submission.'));
+    for(const donation of member.donations||[])dashboard.append(giftCard(donation));
     dashboard.append(element('h3','My requests'));
     if(!requests.length)dashboard.append(element('p','Requests made while signed in will appear here.'));
     for(const item of requests){
@@ -322,14 +455,18 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     };
     const message=element('p','','note');
     dashboard.append(action('Sign out',logout,'text-link'),action('Delete site account',async()=>{
-      if(prompt('This removes your site profile and linked requests, including issued documents. Guest enquiries are separate. Type DELETE to confirm.')!=='DELETE')return;
+      if(prompt('This removes your site profile and linked requests, including issued documents. Donation records are retained separately and disconnected from this profile. Guest enquiries are separate. Type DELETE to confirm.')!=='DELETE')return;
       try{await api('member','DELETE',{confirm:'DELETE'});await logout();}
       catch(e){message.textContent=e.message;}
     },'danger'),message);
   }
   async function setup(){
     try{
-      const {firebase}=await api('config');
+      const {firebase,checkout}=await api('config');
+      if(!preview){
+        if(checkout)checkoutForm();
+        else online.replaceChildren(...fallback,element('p','The standalone payment page does not update your dashboard or issue a website receipt.','note'));
+      }
       if(firebase&&!preview){
         const root='https://www.gstatic.com/firebasejs/11.10.0/';
         const {initializeApp}=await import(root+'firebase-app.js');
@@ -343,7 +480,9 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
           history.replaceState(null,'','/?account=1');
         }
       }
-    }catch{authError='Additional sign-in methods are unavailable. Please retry later.';}
+    }catch{
+      if(online.textContent==='Loading payment options…')online.textContent='Could not load checkout. Refresh the page or use UPI or bank transfer.';
+      authError='Additional sign-in methods are unavailable. Please retry later.';}
     await refresh();
     if(new URLSearchParams(location.search).has('account'))openDialog('account');
   }

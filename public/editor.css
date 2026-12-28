@@ -120,3 +120,10 @@ p{font-size:1rem}
 .application>.actions{margin-block:1.1rem;gap:.65rem 1rem}
 .application>.actions a{text-decoration:underline;text-underline-offset:.2em}
 .application>label select{max-width:23rem}
+.office-stats{margin:2rem 0}
+.office-stats h3,.workspace>div>h3{font-size:1.55rem}
+.office-stats .chart strong{font-size:clamp(1.4rem,2.4vw,2.15rem);overflow-wrap:anywhere}
+.office-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.office-breakdown article{background:white;border:1px solid var(--line);padding:1.15rem;border-radius:1rem}
+.office-breakdown article>div{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--line);padding-top:.45rem;margin-top:.6rem;overflow-wrap:anywhere}
+@media(max-width:660px){.office-breakdown{grid-template-columns:1fr}}

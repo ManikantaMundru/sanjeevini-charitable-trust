@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+const db=new DatabaseSync(':memory:');
+const DB={prepare(s){const stmt=db.prepare(s);return {bind(...args){return {
+  run:()=>({meta:stmt.run(...args)}),first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)})
+};}};}};
 import {handle} from '../backend.mjs';
 const owner={email:'owner@example.invalid',userId:'editor'};
 const member={email:'member@example.invalid',userId:'visitor'};
 const store=new Map();
-const env={STAGING:true,TRUST_EDITOR_EMAIL:owner.email,BUCKET:{
+const env={DB,STAGING:true,TRUST_EDITOR_EMAIL:owner.email,BUCKET:{
   async put(key,body,opts={}){
     if(opts.onlyIf&&store.get(key)?.etag!==opts.onlyIf.etagMatches)return null;
     const item={key,body,etag:crypto.randomUUID(),json:async()=>JSON.parse(body)};
@@ -55,7 +60,7 @@ assert.equal(await receipt.text(),await file.text());
 assert.equal((await call(null,'/api/content')).status,200);
 assert.equal((await (await call(null,'/api/content')).text()).includes('donor@example'),false);
 assert.ok([...store.keys()].every(k=>k.startsWith('transfer-')));
-const verified=JSON.stringify({status:'Verified',revision:item.revision});
+const verified=JSON.stringify({status:'Verified',revision:item.revision,bankReference:'TEST-9988'});
 assert.equal((await call(owner,path,'PUT',verified)).status,200);
 assert.equal((await call(owner,path,'PUT',verified)).status,409);
 assert.equal((await list()).find(row=>row.id===item.id).status,'Verified');
