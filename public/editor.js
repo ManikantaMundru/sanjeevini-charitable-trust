@@ -64,8 +64,8 @@ const schemas={
   statistics:['Impact figures','Keep the reporting period and source up to date. These totals are independent of the pins.',[
     [0,'Number or value','text',15],[1,'Label','text',40]
   ],1,6],
-  events:['Events','Upcoming activities are sorted by date. Verified events include an enquiry form and a one-hour calendar reminder.',[
-    ['title','Event title'],['date','Start date and time in India','datetime-local'],['location','Venue and city'],['details','What to expect','area',700],['album','Event album','album',100],sample
+  events:['Events','Times use Indian Standard Time. Leave the end blank for a one-hour event. Registration requests appear in Applications.',[
+    ['title','Event title'],['date','Start date and time in India','datetime-local'],['end','End date and time in India (optional)','event-end'],['location','Venue and city'],['details','What to expect','area',700],['album','Event album','album',100],sample
   ]],
   posts:['Articles & highlights','Use a blank line between paragraphs. The first article appears first on the website.',[
     ['title','Headline'],['category','Section',['Blog','Event highlights']],['image','Cover photo','image'],
@@ -392,7 +392,7 @@ function edit(index) {
     const options=Array.isArray(type);
     const area=['area','paragraphs'].includes(type);
     const field=node(options?'select':area?'textarea':'input');
-    const optional=['optional','album'].includes(type);
+    const optional=['optional','album','event-end'].includes(type);
     if(type==='album'){
       const choices=node('datalist');
       choices.id='album-names';
@@ -402,7 +402,7 @@ function edit(index) {
       field.placeholder='Choose or type a new album';
     }
     if(options)for(const option of type)field.add(new Option(option,option));
-    else if(!area) field.type=optional?'text':type;
+    else if(!area) field.type=type==='event-end'?'datetime-local':optional?'text':type;
     if(type==='checkbox'){
       field.checked=item[key]??true;
       label.prepend(field);
@@ -441,7 +441,10 @@ function edit(index) {
     $('validation').textContent='Applying…';
     try{
       reads.forEach(read=>read());
-      if(section==='events'&&!item.id)item.id='event-'+crypto.randomUUID();
+      if(section==='events'){
+        if(item.end&&item.end<=item.date)throw Error('End time must be after the event starts.');
+        if(!item.id)item.id='event-'+crypto.randomUUID();
+      }
       if(section==='giving'){
         item.ifsc=item.ifsc.toUpperCase();
         if((item.bank||item.account||item.holder||item.ifsc)&&(!item.bank||!item.holder||!/^\d{6,24}$/.test(item.account)||!(/^[A-Z]{4}0[A-Z0-9]{6}$/).test(item.ifsc)))throw Error('Complete all bank fields with a valid IFSC and account number, or clear all four.');

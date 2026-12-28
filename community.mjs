@@ -2,7 +2,7 @@
 const send = (body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const fail = (error,status=400)=>send({error},status);
 const valid = (s,n,optional=false)=>typeof s==='string' && s.length<=n && (optional||s.trim().length>0);
-const kinds = ['Volunteer','Internship','Assistance','Celebration','Participation certificate','Appreciation letter'];
+const kinds = ['Event registration','Volunteer','Internship','Assistance','Celebration','Participation certificate','Appreciation letter'];
 const statuses = ['Received','Under review','Contacted','Completed','Closed'];
 const documents = ['','Participation certificate','Appreciation letter','Impact report'];
 

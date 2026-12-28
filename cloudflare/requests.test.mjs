@@ -68,5 +68,12 @@ assert.equal((await (await call(owner, 'member')).json()).requests.length, 0);
 const complete = { ...update, updated: saved.updated, status: 'Completed', reply: 'Supplies delivered.' };
 assert.equal((await call(owner, path, complete, 'PUT')).status, 200);
 assert.equal((await search({ status: 'Completed', query: 'delivered' })).items.length, 1);
+const registration = await call(member, 'requests', {
+  ...form, kind: 'Event registration', topic: 'Reading circle', note: 'Two attendees'
+});
+assert.equal(registration.status, 201);
+assert.equal((await search({ kind: 'Event registration' })).items.length, 1);
+const tracked = await (await call(member, 'member')).json();
+assert.ok(tracked.requests.some(item => item.kind === 'Event registration' && item.topic === 'Reading circle'));
 db.close();
 console.log('Passed application submission, search, permission, reply and version checks.');

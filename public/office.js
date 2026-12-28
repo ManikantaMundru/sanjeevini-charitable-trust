@@ -195,7 +195,7 @@ function photoSelection(body,list,items){
 }
 function applications(body){
   const statuses=['Received','Under review','Contacted','Completed','Closed'];
-  const kinds=['Assistance','Volunteer','Internship','Celebration','Participation certificate','Appreciation letter'];
+  const kinds=['Assistance','Event registration','Volunteer','Internship','Celebration','Participation certificate','Appreciation letter'];
   const filters=node('form','','request-filters');
   const find=node('input');
   Object.assign(find,{type:'search',placeholder:'Reference, name, email or keyword',maxLength:180});

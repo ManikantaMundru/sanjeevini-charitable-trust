@@ -25,6 +25,7 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   let auth,sdk,member={},authError='';
   const needs=['Medical assistance','Educational sponsorship','Financial assistance','Emergency relief','Food and essential supplies','Disability support'];
   const topics={
+    'Event registration':[],
     Assistance:needs,
     Celebration:['Birthday meal','Anniversary school supplies','Memorial medical camp','Other special occasion'],
     Internship:['Education','Healthcare outreach','Community meals','Event coordination','Photography and writing'],
@@ -49,12 +50,14 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     f.name.value=member.profile?.name||member.identity?.name||'';
     f.email.value=member.identity?.email||'';
     f.email.readOnly=!!member.identity;
-    el('apply-title').textContent=kind==='Celebration'?'Celebrate by Giving':kind==='Assistance'?'Request support':kind;
-    el('apply-intro').textContent=kind==='Celebration'?'Tell us your plans. We’ll confirm the activity before you pay and provide an impact report afterwards.':
+    const registering=kind==='Event registration';
+    el('apply-title').textContent=registering?'Register interest':kind==='Celebration'?'Celebrate by Giving':kind==='Assistance'?'Request support':kind;
+    el('apply-intro').textContent=registering?selected+'. The trust will follow up to confirm availability.':kind==='Celebration'?'Tell us your plans. We’ll confirm the activity before you pay and provide an impact report afterwards.':
       kind==='Assistance'?'Share only an outline and your city. Leave out diagnoses, ID numbers, bank details and personal records. We’ll contact you for the next step.':
       'We’ll check the details and follow up by email. Signed-in members can also track requests in their dashboard.';
+    el('topic-caption').closest('label').hidden=registering;
     el('topic-caption').textContent=kind==='Assistance'?'Type of support':kind==='Celebration'?'Activity':'Area of interest';
-    el('note-caption').textContent=kind==='Assistance'?'City and a short summary':kind==='Celebration'?'Location, occasion and preferences':
+    el('note-caption').textContent=registering?'Number attending and any questions':kind==='Assistance'?'City and a short summary':kind==='Celebration'?'Location, occasion and preferences':
       ['Volunteer','Internship'].includes(kind)?'Availability, location and interests':'Activity, date and your role';
     el('occasion-date').hidden=kind!=='Celebration';
     f.date.required=kind==='Celebration';
@@ -232,7 +235,8 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     box.append(form);
     dashboard.append(box);
     if(profile?.events??true)for(const e of upcoming.filter(x=>!x.sample).slice(0,2)){
-      const a=linkTo('Coming up · '+e.title,'#'+e.id);
+      const day=new Date(e.date+':00+05:30').toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
+      const a=linkTo(day+' · '+e.title,'#'+e.id);
       a.onclick=()=>el('account').close();
       dashboard.append(a);
     }

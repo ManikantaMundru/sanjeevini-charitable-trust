@@ -13,6 +13,10 @@ const formats = {pdf:'application/pdf', jpg:'image/jpeg', png:'image/png', webp:
 const uploadName = /^\/api\/files\/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
 const clean = (s, max = 150, min = 1) => typeof s === 'string' && s.trim().length >= min && s.length <= max;
 const image = s => clean(s) && (/^[a-z0-9_-]+$/.test(s) || (uploadName.test(s) && !s.endsWith('.pdf')));
+function eventTime(value) {
+  return typeof value==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value + ':00+05:30'));
+}
 function valid(data) {
   const list = (k, check, min=0, max=100) => Array.isArray(data[k]) && data[k].length >= min &&
     data[k].length <= max && data[k].every(item => item && check(item));
@@ -38,7 +42,7 @@ function valid(data) {
       (a.file === '' || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
     list('quotes', a => clean(a.name) && clean(a.role) && clean(a.source) && clean(a.quote,600)) &&
     list('events', a => sample(a) && clean(a.title) && clean(a.location) && clean(a.details,700) &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(a.date) && Number.isFinite(Date.parse(a.date + ':00+05:30'))) &&
+      eventTime(a.date) && (!a.end || (eventTime(a.end) && a.end>a.date))) &&
     list('posts', a => ['Blog','Event highlights'].includes(a.category) && typeof a.sample === 'boolean' &&
       clean(a.title) && clean(a.intro,400) && image(a.image) && Array.isArray(a.body) &&
       a.body.length > 0 && a.body.every(t=>clean(t,6000)));

@@ -308,18 +308,25 @@ for (const category of new Set(['All',...content.documents.map(d=>d.category)]))
 }
 records('All');
 const dates=$('#dates');
-const upcoming=content.events.filter(e=>Date.parse(e.date+':00+05:30')+3600000>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+const indiaTime=value=>Date.parse(value+':00+05:30');
+const eventEnd=item=>item.end?indiaTime(item.end):indiaTime(item.date)+3600000;
+const upcoming=content.events.filter(e=>eventEnd(e)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
 upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
 const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
 for (const item of upcoming) {
-  const date=new Date(item.date+':00+05:30');
-  const format=opts=>date.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
+  const date=new Date(indiaTime(item.date));
+  const finish=new Date(eventEnd(item));
+  const format=(opts,when=date)=>when.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
+  const clock={hour:'numeric',minute:'2-digit'};
+  const dateOnly={day:'numeric',month:'short',year:'numeric'};
+  const sameDay=format(dateOnly)===format(dateOnly,finish);
+  const hours=format(clock)+' – '+(sameDay?'':format(dateOnly,finish)+' ')+format(clock,finish)+' IST';
   const day=element('time');
   day.dateTime=date.toISOString();
   day.append(element('strong',format({day:'numeric'})),format({month:'short',year:'numeric'}));
   const box=element('article');
   const copy=element('div');
-  copy.append(element('span',(item.sample?'Sample event · ':'')+format({hour:'numeric',minute:'2-digit'})+' IST · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
+  copy.append(element('span',(item.sample?'Sample event · ':'')+hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
   box.id=item.id;
   const url=location.origin+'/#'+item.id;
   const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(item.location));
@@ -337,22 +344,35 @@ for (const item of upcoming) {
     gallery(item.album);location.hash='gallery';
   },'text-link'));
   const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
-  const start=fmt(date),end=fmt(new Date(+date+3600000));
+  const start=fmt(date),end=fmt(finish);
   const title=(item.sample?'Sample event · ':'')+item.title;
   const params=new URLSearchParams({action:'TEMPLATE',text:title,location:item.location,details:item.details,dates:start+'/'+end});
   const cal=linkTo('Google Calendar','https://calendar.google.com/calendar/render?'+params);
   cal.target='_blank';cal.rel='noopener noreferrer';
   const escapeICS=s=>s.replaceAll('\\','\\\\').replaceAll(';','\\;').replaceAll(',','\\,').replace(/\r?\n/g,'\\n');
+  function foldLine(line){
+    const encoder=new TextEncoder();
+    let out='',bytes=0;
+    for(const char of line){
+      const size=encoder.encode(char).length;
+      if(bytes+size>75){out+='\r\n ';bytes=1;}
+      out+=char;
+      bytes+=size;
+    }
+    return out;
+  }
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sanjeevini//Events//EN','BEGIN:VEVENT',
     'UID:'+escapeICS(item.id)+'@'+location.hostname,'DTSTAMP:'+fmt(new Date()),'DTSTART:'+start,'DTEND:'+end,
-    'SUMMARY:'+escapeICS(title),'LOCATION:'+escapeICS(item.location),'URL:'+url,'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+    'SUMMARY:'+escapeICS(title), 'LOCATION:'+escapeICS(item.location),'DESCRIPTION:'+escapeICS(item.details),'URL:'+url,'END:VEVENT','END:VCALENDAR',''].map(foldLine).join('\r\n');
   const file=linkTo('Calendar file (.ics)','data:text/calendar;charset=utf-8,'+encodeURIComponent(ics));
   file.download='sanjeevini.ics';
   links.append(cal,file);
   copy.append(links);
   const controls=element('div',null,'event-actions');
-  controls.append(action(item.sample?'Volunteer for similar events':'Volunteer at this event',()=>memberUI.apply('Volunteer',item.sample?'Activities like '+item.title:(item.title+' · '+item.date+' · '+item.location).slice(0,320)),'btn'));
-  if(!item.sample)controls.append(action('Register interest',()=>ask('Event · '+item.title,'Please confirm whether I can join '+item.title+' on '+format({dateStyle:'medium'})+' in '+item.location+'.'),'text-link'));
+  const eventTopic=(item.title+' · '+format(dateOnly)+' · '+format(clock)+' IST · '+item.location).slice(0,320);
+  controls.append(action(item.sample?'Volunteer for similar events':'Volunteer at this event',
+    ()=>memberUI.apply('Volunteer',item.sample?'Activities like '+item.title:eventTopic),'btn'));
+  if(!item.sample)controls.append(action('Register interest',()=>memberUI.apply('Event registration',eventTopic),'text-link'));
   else controls.append(element('span','Sample · No registration','sample-note'));
   box.append(day,copy,controls);
   dates.append(box);
