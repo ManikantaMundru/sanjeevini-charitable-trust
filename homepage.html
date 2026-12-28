@@ -306,10 +306,32 @@
     <div class="eyebrow"><svg class="icon"><use href="#heart"/></svg>Make a donation</div>
     <h2 id="donate-title">Support our work</h2>
     <p>Your contribution helps provide learning materials, medical supplies and community meals.</p>
-    <div id="other-payments"></div>
+    <div class="gift-choice" role="group" aria-label="Donation method">
+      <button type="button" aria-controls="online-payment" aria-pressed="true">Razorpay</button>
+      <button type="button" aria-controls="direct-payment" aria-pressed="false">UPI or bank transfer</button>
+    </div>
     <div id="online-payment">
-      <p>Enter your chosen amount on Razorpay. Check that the recipient is <strong>Sanjeevini Charitable Trust</strong> before you pay.</p>
-      <a class="btn" href="https://razorpay.me/@sanjeevinicharitabletrust" target="_blank" rel="noopener noreferrer">Continue to Razorpay</a>
+      <p>Choose your amount on Razorpay. Check that the recipient is <strong>Sanjeevini Charitable Trust</strong> before you pay.</p>
+      <a class="btn" href="https://razorpay.me/@sanjeevinicharitabletrust" target="_blank" rel="noopener noreferrer">Continue to Razorpay <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    </div>
+    <div id="direct-payment" hidden>
+      <p class="transfer-help">After paying, submit your transaction ID or upload a receipt so the trust can match your transfer.</p>
+      <div id="other-payments"></div>
+      <details id="transfer-proof">
+        <summary>Already paid by UPI or bank transfer?</summary>
+        <form id="transfer-form">
+          <p class="note">Enter the amount above and provide at least one proof of payment. You can submit this without signing in.</p>
+          <label>Your name<input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>Email for follow-up<input name="email" type="email" autocomplete="email" maxlength="180" required></label>
+          <label>Transaction ID or UTR<input name="transaction" autocomplete="off" maxlength="80" spellcheck="false"></label>
+          <label>Or upload a receipt<input name="proof" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" aria-describedby="proof-note"></label>
+          <p class="note" id="proof-note">PDF, JPG, PNG or WebP up to 5 MB. Crop out balances and unrelated transactions. Never share a PIN or OTP.</p>
+          <input name="website" tabindex="-1" hidden autocomplete="off">
+          <label class="tick"><input name="consent" type="checkbox" required>I agree to the trust storing this information to verify the transfer and contact me.</label>
+          <button type="submit" class="btn">Submit payment proof</button>
+        </form>
+        <p role="status" id="transfer-status"></p>
+      </details>
     </div>
     <p class="note">For a receipt or questions about eligibility, <a href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Donation%20enquiry">contact the trust</a>.</p>
     <button class="text-link" data-request="Celebration">Sponsor a special occasion</button><br>
@@ -345,7 +367,7 @@
     <h3>Contact and privacy</h3>
     <p>The trust stores your contact details and requests privately for follow-up. Signed-in requests also appear on your dashboard. Deleting a site account removes its profile and linked requests. Contact us separately to remove guest requests or inbox messages. If you choose WhatsApp or email, that app receives a draft for you to review and send instead. Please leave sensitive personal and medical details out of enquiries.</p>
     <h3>Donation policies</h3>
-    <p>Razorpay handles the payment. The trust’s payment policies open in a new tab.</p>
+    <p>Razorpay handles online checkout. The trust reviews direct transfer references and receipts privately. These records are separate from member accounts. Contact the trust to request removal.</p>
     <div class="links">
       <a target="_blank" rel="noopener noreferrer" href="https://merchant.razorpay.com/policy/QFrcpilqn28Jtp/terms">Terms</a>
       <a target="_blank" rel="noopener noreferrer" href="https://merchant.razorpay.com/policy/QFrcpilqn28Jtp/privacy">Privacy</a>

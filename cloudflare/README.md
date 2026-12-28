@@ -34,7 +34,15 @@ The Worker denies requests until configured. In the Worker dashboard, protect it
 - `ACCESS_AUD` is the exact audience tag for this staging application.
 - `TRUST_EDITOR_EMAIL` is the one approved owner's email, also allowed by the Access policy.
 
-Test signed-out access, non-owner denial at /admin and /api/draft, owner login, saved drafts, draft media, enquiries and fake applications. The generated home page removes the live Razorpay link. Never test with real money or beneficiary information.
+Test signed-out access, non-owner denial at /admin and /api/draft, owner login, saved drafts, draft media, enquiries and fake applications. Razorpay opens the existing live checkout after a warning on staging. Cancel at the warning during tests. The owner draft disables the checkout and proof submissions. Never test with real money or beneficiary information.
+
+## Direct transfer verification
+
+1. Open Donate on the private staging site. Choose UPI or bank transfer. Test ₹99,999 and ₹1,00,000 using a fictional transaction ID or a sample JPG, PNG, WebP or PDF up to 5 MB. The staging site labels submissions as tests.
+2. In the trust office, open Transfer proofs. Check the amount, method, donor contact, reference and receipt. Only an owner can review, download or delete a report. Receipts are untrusted uploads. Review them in a protected viewer.
+3. Reports start as pending. In production, match the payment against the trust's bank records before marking it verified. This queue neither captures funds nor issues receipts. Delete test reports after checking them.
+
+Report metadata and optional documents use separate private R2 prefixes. No additional database migration is required.
 
 ## GitHub deployment settings
 

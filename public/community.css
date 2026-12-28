@@ -156,3 +156,22 @@ label.tick input{width:auto;accent-color:var(--green)}
   #issued h2{font:2rem var(--head);margin:1rem auto}
   #issued p{margin:1.6rem auto;white-space:pre-wrap}
 }
+
+.gift-choice{display:grid;grid-template-columns:1fr 1.45fr;gap:.3rem;padding:.3rem;border:1px solid #cbdcc4;border-radius:1rem;background:#eaf2e2;margin:1.2rem 0}
+.gift-choice button{min-height:46px;padding:.48rem;border-radius:.78rem;font-size:.96rem;font-weight:700;line-height:1.35}
+.gift-choice [aria-pressed=true]{background:#175439;color:white;box-shadow:0 2px 6px #123f2e26}
+#online-payment a:not([href]){background:#eaf2e2;color:#174731}
+#online-payment .btn,#transfer-form .btn{width:100%}
+#direct-payment .transfer-help{font-size:.95rem}
+#transfer-proof{padding:1rem;border:1px solid #b4c7b3;border-radius:1rem;background:white}
+#transfer-proof summary{cursor:pointer;font-weight:700;line-height:1.4}
+#transfer-proof label{margin:.85rem 0}
+#transfer-proof input[type=file]{font-size:.86rem;max-width:100%;background:var(--light)}
+#transfer-proof .note{font-size:.9rem;line-height:1.45}
+#transfer-status:empty{display:none}
+#transfer-status:not(:empty){padding:.75rem;background:var(--sage);border-radius:.65rem;margin-bottom:0}
+#transfer-form{margin:.8rem 0 0}
+@media(max-width:420px){
+  .gift-choice button{font-size:.86rem}
+  #transfer-proof{padding:.85rem}
+}

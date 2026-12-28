@@ -82,6 +82,7 @@ export default {
     if (memberRoute && env.FIREBASE_PROJECT_ID && env.FIREBASE_APP_ID && env.FIREBASE_API_KEY) {
       return handle(request, env, null);
     }
+    if (path === '/api/transfers' && request.method === 'POST') return handle(request, { ...env, STAGING: true }, user);
     if (path.startsWith('/api/')) return handle(request, env, user);
 
     if (path === '/admin' || path === '/admin/' || path === '/editor.html') {

@@ -63,7 +63,11 @@ function ask(subject, message) {
   form.elements.name.focus({preventScroll:true});
 }
 if (preview) document.body.prepend(linkTo('Draft preview · Back to admin','/admin','draft-notice'));
-if (preview) $('#online-payment').replaceChildren();
+if (preview) {
+  const checkout=$('#online-payment a');
+  checkout.removeAttribute('href');
+  checkout.textContent='Razorpay is disabled in draft preview';
+}
 const number=profile.phone.replace(/\D/g,'');
 for(const a of all('a[href^="tel:"], a[href^="mailto:sanjeevinicharitabletrusts"], a[href^="https://wa.me/"]')) {
   if (a.href.startsWith('tel:')) {
@@ -521,6 +525,8 @@ function createSiteMotion() {
   function play(node, transform, duration, delay = 0, opacity = .14, easing = ease) {
     if (!node?.animate || preference.matches || document.hidden || node.matches(':focus-within')) return;
     running.get(node)?.cancel();
+    // Delayed mobile reveals begin with part of the card already on screen.
+    if (compact.matches && effects.has(node)) opacity = Math.max(opacity, .42);
     const animation = node.animate(
       [{ transform, opacity }, { transform: 'none', opacity: 1 }],
       { duration, delay, easing, fill: 'backwards' }
@@ -545,7 +551,7 @@ function createSiteMotion() {
 
   function enter(node, effect, delay) {
     const small = compact.matches;
-    const duration = small ? 490 : 720;
+    const duration = small ? 840 : 720;
     switch (effect) {
       case 'portrait':
         play(node, 'perspective(1050px) translateY(15px) rotateY(' + (small ? -22 : -46) + 'deg)', duration + 80, delay);
@@ -561,16 +567,16 @@ function createSiteMotion() {
         play(node, small
           ? 'perspective(1400px) translateY(8px) rotateX(-10deg)'
           : 'perspective(1800px) translateY(12px) rotateX(-24deg)',
-          small ? 390 : 570, delay, .28, cardEase);
+          small ? 700 : 570, delay, .28, cardEase);
         break;
       case 'turn':
-        play(node, 'perspective(900px) rotateX(-58deg)', 580, delay);
+        play(node, 'perspective(900px) rotateX(-58deg)', small ? 780 : 580, delay);
         break;
       case 'photo':
         play(node, 'translateY(16px) rotate(-2deg) scale(.94)', duration + 110, delay, .35);
         break;
       case 'tile':
-        play(node, 'translateY(12px) scale(.965)', 460, delay, .4);
+        play(node, 'translateY(12px) scale(.965)', small ? 720 : 460, delay, .4);
         break;
       default:
         play(node, 'translateY(17px)', duration, delay, .36);
@@ -583,18 +589,24 @@ function createSiteMotion() {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const node = entry.target;
+      // A sliver at the bottom of a phone screen shouldn't use up the entrance.
+      if (compact.matches && entry.intersectionRatio < .18 &&
+          entry.intersectionRect.height < 80 && entry.boundingClientRect.top > 0) continue;
       observer.unobserve(node);
       if (preference.matches || !node.isConnected || entry.boundingClientRect.top < 0) continue;
       const effect = effects.get(node);
       const group = effect === 'event' ? 'events' : Math.round(entry.boundingClientRect.top / 8);
       const slot = rows.get(group) || 0;
       rows.set(group, slot + 1);
-      const interval = compact.matches ? 55 : effect === 'event' ? 70 : 95;
+      const interval = compact.matches ? 95 : effect === 'event' ? 70 : 95;
       enter(node, effect, Math.min(3, slot) * interval);
     }
   }
   const observer = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(reveal, { rootMargin: '0px 0px -12px 0px' })
+    ? new IntersectionObserver(reveal, {
+        rootMargin: '0px 0px -12px 0px',
+        threshold: [0, .05, .1, .15, .18, .3, .5, .75, 1]
+      })
     : null;
 
   function watch(selector, effect, skip = 0) {

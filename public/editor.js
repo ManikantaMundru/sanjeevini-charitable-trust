@@ -126,12 +126,12 @@ function navigation() {
   const previous=nav.scrollLeft;
   nav.replaceChildren();
   for(const [title,keys] of Object.entries({
-    Office:['overview','requests','inbox'],Website:['profile','stories','programmes','locations','statistics'],
+    Office:['overview','requests','transfers','inbox'],Website:['profile','stories','programmes','locations','statistics'],
     Community:['events','posts','photos','pending','volunteers','quotes'],Trust:['trustees','documents','giving']
   })) {
     nav.append(node('h3',title));
     for(const k of keys){
-      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':k==='requests'?'Applications':'Enquiries'),()=>go(k));
+      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':k==='requests'?'Applications':k==='transfers'?'Transfer proofs':'Enquiries'),()=>go(k));
       b.setAttribute('aria-current',String(section===k));
       if(data[k]) b.append(node('small',data[k].length));
       nav.append(b);
@@ -190,6 +190,7 @@ function render() {
   }
   if(section==='overview') return overview(body);
   if(section==='requests')return applications(body);
+  if(section==='transfers')return transferQueue(body);
   if(section==='inbox')return inbox(body);
   const [title,description,,min=0,max=100]=schemas[section];
   body.append(node('h2',title),node('p',description));
@@ -207,6 +208,7 @@ function render() {
       check.rel='noopener';
       summary.append(check);
     }
+    summary.append(button('Review transfer proofs',()=>go('transfers')));
     body.append(summary);
   }
   if(section==='photos'||section==='pending')uploadPanel(body);

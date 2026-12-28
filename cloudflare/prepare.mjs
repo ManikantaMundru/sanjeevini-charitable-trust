@@ -61,10 +61,11 @@ for (const file of required) {
 
 const source = file => readFile('../' + file, 'utf8');
 const asset = (file, data) => writeFile('generated/assets/' + file, data);
-const payment = /<div id="online-payment">[\s\S]*?<\/div>/;
-const homepage = (await source('homepage.html')).replace(payment,
-  '<div id="online-payment" data-preview></div>');
-if (!homepage.includes('id="online-payment" data-preview') || homepage.includes('razorpay.me/')) throw new Error('Review staging payment links.');
+// Keep both methods visible. Staging labels the external, live checkout explicitly.
+const homepage = (await source('homepage.html')).replace('<div id="online-payment">',
+  '<div id="online-payment" data-staging><strong class="gift-preview">Live Razorpay page · Do not pay during testing.</strong>');
+if (!homepage.includes('id="online-payment" data-staging') ||
+    !homepage.includes('href="https://razorpay.me/@sanjeevinicharitabletrust"')) throw new Error('Review staging payment links.');
 for (const page of ['homepage.html', 'editor.html']) {
   const html = page === 'homepage.html' ? homepage : await source(page);
   await asset(page, html.replace('<body>',

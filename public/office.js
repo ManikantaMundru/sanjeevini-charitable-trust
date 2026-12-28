@@ -322,3 +322,72 @@ function applications(body){
   }
   load();
 }
+
+// Transfer evidence is private and is never included in the site content export.
+function transferQueue(body){
+  const list=node('div');
+  const more=button('Load more',load,'btn outline');
+  let cursor='';
+  body.append(node('h2','Transfer proofs'),
+    node('p','Check each payment against the trust’s bank records before marking it verified. Submitted IDs and files are unverified. Download only receipts you expect.'),
+    list,more);
+  function card(item){
+    const row=node('details','','application');
+    const ref=item.id.slice(14,22);
+    const path='transfers/'+item.id;
+    const title=node('summary');
+    const label=()=>title.textContent=(item.test?'Test · ':'')+item.status+' · '+item.method+' · ₹'+item.amount.toLocaleString('en-IN')+' · '+item.name;
+    label();
+    const time=new Date(item.created).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+    row.append(title,node('small','Reference '+ref+' · '+time+' IST'),node('p',item.email),
+      node('p','Transaction ID / UTR · '+(item.transaction||'See attached receipt')));
+    const tools=node('div','','actions');
+    if(item.ext){
+      const download=link('Download receipt ('+item.ext.toUpperCase()+')','/api/'+path+'/proof');
+      download.download='transfer-'+ref+'.'+item.ext;
+      tools.append(download);
+    }
+    tools.append(link('Email donor','mailto:'+encodeURIComponent(item.email).replace('%40','@')+'?subject='+encodeURIComponent('Sanjeevini transfer · '+ref)));
+    const field=node('label','Review status');
+    const select=node('select');
+    for(const value of ['Pending review','Needs follow-up','Verified'])select.add(new Option(value,value));
+    select.value=item.status;
+    field.append(select);
+    const msg=node('p');
+    msg.setAttribute('role','status');
+    async function update(remove){
+      if(remove&&!confirm('Permanently delete this report and its receipt?'))return;
+      const status=select.value;
+      if(!remove&&status==='Verified'&&!confirm(item.test?'Mark this fictional test report as verified?':'Have you matched the amount and transaction in the trust’s own bank records?'))return;
+      row.inert=true;
+      try{
+        const result=await api(path,remove?'DELETE':'PUT',{status,revision:item.revision});
+        if(remove){row.remove();empty();return;}
+        Object.assign(item,result);
+        label();
+        msg.textContent='Review status saved.';
+      }catch(error){msg.textContent=error.message;}
+      finally{row.inert=false;}
+    }
+    const actions=node('div','','actions');
+    actions.append(button('Save status',()=>update(false),'btn'),button('Delete report',()=>update(true),'danger'));
+    row.append(tools,field,actions,msg);
+    return row;
+  }
+  function empty(){
+    if(!list.childElementCount&&!cursor)list.append(node('p','No transfer proofs yet.','tip'));
+  }
+  async function load(){
+    more.disabled=true;
+    more.textContent='Loading…';
+    try{
+      const result=await api('transfers?cursor='+encodeURIComponent(cursor));
+      for(const item of result.entries)list.append(card(item));
+      cursor=result.cursor;
+      more.hidden=!cursor;
+      empty();
+    }catch(e){if(list.isConnected)status(e.message);}
+    finally{more.disabled=false;more.textContent=cursor?'Load more':'Retry';}
+  }
+  load();
+}

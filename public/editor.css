@@ -117,3 +117,6 @@ p{font-size:1rem}
 .photo-selection input[type=checkbox],.row .photo-check{flex:none;width:1.3rem;height:1.3rem;margin:0;accent-color:#175439;cursor:pointer}
 .row:has(.photo-check:checked){border-color:#367553;background:#f5fbee}
 .tip progress{width:100%;accent-color:#175439}
+.application>.actions{margin-block:1.1rem;gap:.65rem 1rem}
+.application>.actions a{text-decoration:underline;text-underline-offset:.2em}
+.application>label select{max-width:23rem}

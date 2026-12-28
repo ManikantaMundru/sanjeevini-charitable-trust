@@ -92,8 +92,21 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   }
   const pay=content.giving?.[0]||{};
   const online=el('online-payment');
-  const simulation=preview||!online?.querySelector('a[href]');
-  if(simulation||pay.qr||pay.account){
+  const simulation=preview||online.hasAttribute('data-staging');
+  const choices=Array.from(el('donate').querySelectorAll('.gift-choice button'));
+  function selectMethod(button){
+    for(const choice of choices){
+      const selected=choice===button;
+      choice.setAttribute('aria-pressed',String(selected));
+      el(choice.getAttribute('aria-controls')).hidden=!selected;
+    }
+  }
+  for(const choice of choices)choice.onclick=()=>selectMethod(choice);
+  if(preview)selectMethod(choices[1]);
+  if(simulation&&!preview)online.querySelector('a').onclick=event=>{
+    if(!confirm('This opens the live Razorpay page in a new tab. Do not make a payment while testing. Continue?'))event.preventDefault();
+  };
+  function setupTransfers(){
     const panel=el('other-payments');
     const routes=element('div','','transfer-routes');
     function route(title,limit){
@@ -119,19 +132,24 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
         update();
       }));
     }
-    panel.append(element('h3','Direct transfer'),routes);
+    panel.append(routes);
     if(simulation)panel.append(element('strong',preview?'Owner preview · Check details only. Do not pay.':'Test mode · No payments','gift-preview'));
     panel.append(label,options,details);
-    function update(){
+    function rupees(){
       const raw=amount.value.trim().replace(/^₹\s*/,'');
       const value=Number(raw.replaceAll(',',''));
       const valid=Number.isSafeInteger(value)&&value>0&&(/^\d+$/.test(raw)||raw===value.toLocaleString('en-IN')||raw===value.toLocaleString('en-US'));
+      return valid?value:0;
+    }
+    function update(){
+      const value=rupees();
+      const valid=value>0;
       qrRoute.classList.toggle('selected',valid&&value<100000);
       bankRoute.classList.toggle('selected',valid&&value>=100000);
       Array.from(options.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(valid&&amounts[i]===value)));
       details.replaceChildren();
       if(!valid){
-        if(raw)details.append(element('p','Enter a positive amount in whole rupees using digits only.'));
+        if(amount.value.trim())details.append(element('p','Enter a positive amount in whole rupees using digits only.'));
         return;
       }
       const upi=value<100000;
@@ -164,9 +182,54 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
       }
     }
     amount.oninput=update;
-    el('donate').addEventListener('close',()=>{amount.value='';update();});
+    const proof=el('transfer-proof'),form=el('transfer-form'),status=el('transfer-status');
+    const submit=form.querySelector('button');
+    const file=form.elements.proof;
+    if(preview){
+      submit.disabled=true;
+      status.textContent='Submissions are disabled in draft preview.';
+    }else if(simulation){
+      submit.textContent='Submit test proof';
+      form.prepend(element('strong','Use fictional references or sample files only.','gift-preview'));
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(preview||submit.disabled)return;
+      const value=rupees();
+      if(!value){status.textContent='Enter the amount paid above.';amount.focus();return;}
+      const ref=form.elements.transaction.value.trim();
+      const receipt=file.files[0];
+      if(!ref&&!receipt){status.textContent='Enter the transaction ID or attach your receipt.';return;}
+      if(receipt&&receipt.size>5*1024*1024){status.textContent='Choose a file up to 5 MB.';return;}
+      const body=new FormData(form);
+      body.set('amount',String(value));
+      if(!receipt)body.delete('proof');
+      submit.disabled=true;
+      form.inert=panel.inert=true;
+      status.textContent='Sending proof…';
+      try{
+        const response=await fetch('/api/transfers',{method:'POST',headers:{'X-Trust-Request':'1'},body});
+        const result=await response.json();
+        if(!response.ok||!result.reference)throw Error(result.error||'Please try again.');
+        form.reset();
+        form.hidden=true;
+        status.textContent=(simulation?'Test proof saved':'Proof received')+' · Reference '+result.reference+'. Pending review by the trust. This does not confirm payment.';
+      }catch(error){status.textContent=error instanceof SyntaxError?'Reload the page and try again.':error.message||'Could not send this proof. Please retry.';}
+      finally{submit.disabled=false;form.inert=panel.inert=false;}
+    };
+    el('donate').addEventListener('close',()=>{
+      if(submit.disabled&&!preview)return;
+      amount.value='';
+      form.reset();
+      form.hidden=false;
+      if(!preview)status.textContent='';
+      proof.open=false;
+      update();
+      selectMethod(choices[preview?1:0]);
+    });
     update();
   }
+  setupTransfers();
   function login(){
     dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests, receive reports and manage your profile. You can browse and donate without signing in.'));
     const status=element('p',authError,'note');

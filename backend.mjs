@@ -1,3 +1,4 @@
+import { manageTransfers, reportTransfer } from './transfers.mjs';
 import { community, throttle } from './community.mjs';
 // The hosting gateway supplies the identity. Never trust identity from the browser body.
 export function isEditor(user, env) {
@@ -93,6 +94,14 @@ export async function handle(request, env, user) {
   try {
     if (/^\/api\/(member|requests|config|office)(\/|$)/.test(path))return await community(request,env,user,editor);
     if (path === '/api/content' && method === 'GET') return json(await current(bucket));
+    if(path==='/api/transfers'&&method==='POST'){
+      if(!await throttle(request,env.DB))return problem('Please try again in ten minutes.',429);
+      return await reportTransfer(request,bucket,env.STAGING===true);
+    }
+    if(path==='/api/transfers'||path.startsWith('/api/transfers/')){
+      if(!editor)return problem('Owner access required.',403);
+      return await manageTransfers(request,bucket);
+    }
     if (path === '/api/enquiries' && method === 'POST') return await throttle(request,env.DB)?await submit(request,bucket):problem('Please try again later.',429);
     if (uploadName.test(path) && method === 'GET') {
       if (!editor && !linked((await current(bucket)).data,path)) return problem('File not available.',404);

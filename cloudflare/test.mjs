@@ -97,3 +97,6 @@ assert.equal((await signedIn('/api/member', owner, 'bad')).status, 401);
 assert.equal((await signedIn('/api/draft', member, 'member-test')).status, 403);
 console.log('Member sign-in isolation checks passed.');
 console.log('Private preview, signed identities, roles, assets and API checks passed.');
+
+// Include the private transfer workflow in the existing Workers build command.
+await import('./transfers.test.mjs');
