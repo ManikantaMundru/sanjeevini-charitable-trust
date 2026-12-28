@@ -1,3 +1,4 @@
+import {setupPage} from './settings.mjs';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { handle, isEditor } from '../backend.mjs';
 
@@ -93,6 +94,11 @@ export async function serve(request,bindings,ctx,production=false) {
       user=await authenticate(request,env).catch(verificationError);
       if(user instanceof Response)return user;
       if(admin&&!isEditor(user,env))return closed(403,'EDITOR','Trust office access required.');
+    }
+    if (path.startsWith('/admin/setup/')) {
+      if (production || request.method !== 'GET') return new Response('Not found', {status:404});
+      if (!isEditor(user,env)) return closed(403,'EDITOR','Trust office access required.');
+      return setupPage(env, path.slice('/admin/setup/'.length));
     }
     const memberRoute=['/api/member','/api/requests','/api/giving/orders'].includes(path)||
       (path==='/api/transfers'&&request.method==='POST');
