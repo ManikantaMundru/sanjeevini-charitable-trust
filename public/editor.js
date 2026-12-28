@@ -191,6 +191,15 @@ function render() {
   const [title,description,,min=0,max=100]=schemas[section];
   body.append(node('h2',title),node('p',description));
   const items=data[section];
+  if(section==='giving'){
+    const method=data.giving[0];
+    const summary=node('div','','tip');
+    summary.append(node('strong','Payment setup'),
+      node('p','UPI below ₹1,00,000 · '+(method?.qr?'QR image added':'Off')),
+      node('p','Bank transfer from ₹1,00,000 · '+(method?.account?'Account ending in '+method.account.slice(-4):'Off')),
+      node('p','Save a draft, then open Preview and select Donate now to test both amounts. Preview hides payment details.'));
+    body.append(summary);
+  }
   if(section==='photos'||section==='pending')uploadPanel(body);
   if(section==='statistics') {
     const note=node('div','','row');
@@ -400,6 +409,17 @@ function edit(index) {
       if(type==='paragraphs'&&item[key].some(p=>p.length>6000))throw Error('Split paragraphs longer than 6,000 characters.');
     });
     $('inputs').append(label);
+  }
+  if(section==='giving'){
+    const label=node('label','Confirm new bank account number');
+    const confirmAccount=node('input');
+    Object.assign(confirmAccount,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:24});
+    label.append(confirmAccount,node('small','Required only when adding or changing the account number.'));
+    $('inputs').append(label);
+    reads.push(()=>{
+      if(item.account&&item.account!==data.giving[index].account&&confirmAccount.value.trim()!==item.account)
+        throw Error('The account numbers do not match. Check both entries.');
+    });
   }
   $('fields').onsubmit=async e=>{
     e.preventDefault();

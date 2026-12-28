@@ -87,27 +87,60 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     card.append(element('span',(entry.sample?'Sample · ':'')+entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
     el('volunteer-cards').append(card);
   }
-  const pay=content.giving?.[0];
-  if(pay?.qr||pay?.account){
-    const label=element('label','Donation amount in rupees');
+  const pay=content.giving?.[0]||{};
+  const online=el('online-payment');
+  const simulation=preview||!online?.querySelector('a[href]');
+  if(simulation||pay.qr||pay.account){
+    const panel=el('other-payments');
     const amount=element('input');
-    Object.assign(amount,{type:'number',min:1,step:1,placeholder:'Enter amount'});
-    const details=element('div');
+    Object.assign(amount,{type:'text',inputMode:'numeric',placeholder:'Enter whole rupees',maxLength:16,autocomplete:'off'});
+    const label=element('label','Donation amount (₹)');
     label.append(amount);
-    el('other-payments').append(element('h3','UPI or bank transfer'),label,details);
-    amount.oninput=()=>{
+    const options=element('div','','gift-options');
+    const details=element('div','','gift-details');
+    details.setAttribute('role','status');
+    const money=value=>'₹'+value.toLocaleString('en-IN');
+    const amounts=simulation?[500,2500,99999,100000]:[500,1000,2500,5000];
+    for(const value of amounts){
+      options.append(action(money(value),()=>{
+        amount.value=String(value);
+        update();
+      }));
+    }
+    if(simulation)panel.append(element('strong','Preview only · Payments are disabled','gift-preview'));
+    panel.append(label,options,details);
+    function update(){
+      const raw=amount.value.trim();
+      const value=Number(raw);
+      const valid=/^[0-9]+$/.test(raw)&&Number.isSafeInteger(value)&&value>0;
+      Array.from(options.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(valid&&amounts[i]===value)));
       details.replaceChildren();
-      if(!amount.value||!amount.checkValidity())return;
-      if(preview){details.textContent='Transfers are disabled during preview.';return;}
-      if(amount.valueAsNumber<100000&&pay.qr){
+      if(!valid){
+        if(raw)details.append(element('p','Enter a positive amount in whole rupees using digits only.'));
+        else details.append(element('p','UPI below ₹1,00,000 · Bank transfer from ₹1,00,000','note'));
+        return;
+      }
+      const upi=value<100000;
+      const ready=upi?pay.qr:pay.account&&pay.holder&&pay.bank&&pay.ifsc;
+      details.append(element('strong',(upi?'UPI':'Bank transfer')+' · '+money(value)));
+      if(simulation){
+        const configured=upi?'QR image added.':'Bank details added.';
+        const missing=upi?'No QR image added.':'No bank details added.';
+        details.append(element('p',(ready?configured:missing)+' Payment details stay hidden in this preview.'));
+      }else if(!ready){
+        details.append(element('p','This option is currently unavailable. Please contact the trust for help.'));
+      }else if(upi){
         const img=new Image();
         img.alt='Trust UPI QR code';
         img.src=pay.qr;
-        details.append(element('p','Scan in your UPI app. Check the recipient and enter ₹'+amount.value+' before approving.'),img);
-      }else if(amount.valueAsNumber>=100000&&pay.account){
+        details.append(element('p','Scan in your UPI app. Check the recipient and enter '+money(value)+' before approving.'),img);
+      }else{
         for(const line of [pay.holder,pay.bank,'Account number '+pay.account,'IFSC '+pay.ifsc])details.append(element('div',line));
-      }else details.textContent='Please contact the trust for this transfer method.';
-    };
+      }
+    }
+    amount.oninput=update;
+    el('donate').addEventListener('close',()=>{amount.value='';update();});
+    update();
   }
   function login(){
     dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests, receive reports and manage your profile. You can browse and donate without signing in.'));

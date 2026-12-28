@@ -63,11 +63,7 @@ function ask(subject, message) {
   form.elements.name.focus({preventScroll:true});
 }
 if (preview) document.body.prepend(linkTo('Draft preview · Back to admin','/admin','draft-notice'));
-if (preview) {
-  const pay=$('#donate a.btn');
-  pay.removeAttribute('href');
-  pay.textContent='Payments disabled in draft preview';
-}
+if (preview) $('#online-payment').replaceChildren();
 const number=profile.phone.replace(/\D/g,'');
 for(const a of all('a[href^="tel:"], a[href^="mailto:sanjeevinicharitabletrusts"], a[href^="https://wa.me/"]')) {
   if (a.href.startsWith('tel:')) {

@@ -59,6 +59,15 @@
 #account .close,#apply-now .close{font-size:1.6rem}
 label.tick{display:flex;align-items:baseline;gap:.55rem;font-weight:400}
 label.tick input{width:auto;accent-color:var(--green)}
+#other-payments:not(:empty){background:#eef4e5;border-radius:1.1rem;padding:1rem;margin:1rem 0}
+#other-payments label{display:block;margin:0 0 .65rem}
+.gift-preview{display:block;color:#715021;font-size:.89rem;margin-bottom:.8rem}
+.gift-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+.gift-options button{border:1px solid #9cb69a;border-radius:.65rem;padding:.65rem .1rem;font-weight:700;font-size:.88rem;background:white;color:#163e2f}
+.gift-options button[aria-pressed=true]{background:#164f39;border-color:#164f39;color:white}
+.gift-details{margin-top:1rem;line-height:1.55}
+.gift-details p{margin:.25rem 0 0;font-size:.95rem}
+@media(max-width:510px){.gift-options{grid-template-columns:1fr 1fr}}
 #other-payments img{width:min(270px,100%);margin:1rem auto}
 #issued{display:none}
 @media(max-width:900px){

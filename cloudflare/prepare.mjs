@@ -61,10 +61,10 @@ for (const file of required) {
 
 const source = file => readFile('../' + file, 'utf8');
 const asset = (file, data) => writeFile('generated/assets/' + file, data);
-const payment = /<a [^>]*href="https:\/\/razorpay\.me\/[^"]+"[^>]*>[^<]*<\/a>/g;
+const payment = /<div id="online-payment">[\s\S]*?<\/div>/;
 const homepage = (await source('homepage.html')).replace(payment,
-  '<p>Online payments are disabled in this preview.</p>');
-if (homepage.includes('razorpay.me/')) throw new Error('Review staging payment links.');
+  '<div id="online-payment" data-preview></div>');
+if (!homepage.includes('id="online-payment" data-preview') || homepage.includes('razorpay.me/')) throw new Error('Review staging payment links.');
 for (const page of ['homepage.html', 'editor.html']) {
   const html = page === 'homepage.html' ? homepage : await source(page);
   await asset(page, html.replace('<body>',
