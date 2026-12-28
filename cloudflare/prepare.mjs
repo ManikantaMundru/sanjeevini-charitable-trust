@@ -63,7 +63,7 @@ const source = file => readFile('../' + file, 'utf8');
 const asset = (file, data) => writeFile('generated/assets/' + file, data);
 const payment = /<a [^>]*href="https:\/\/razorpay\.me\/[^"]+"[^>]*>[^<]*<\/a>/g;
 const homepage = (await source('homepage.html')).replace(payment,
-  '<p>Online payments are disabled in this preview.</p>').replace('<dialog id="account"', '<dialog id="account" data-firebase-only');
+  '<p>Online payments are disabled in this preview.</p>');
 if (homepage.includes('razorpay.me/')) throw new Error('Review staging payment links.');
 for (const page of ['homepage.html', 'editor.html']) {
   const html = page === 'homepage.html' ? homepage : await source(page);

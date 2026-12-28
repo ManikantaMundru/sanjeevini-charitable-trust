@@ -19,9 +19,10 @@ function printRecord(entry){
   sheet.remove();
   dialog?.showModal();
 }
-function communityUI({content,element,action,openDialog,account,preview}){
+function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}){
   const el=id=>document.getElementById(id);
-  const {api}=account;
+  const dashboard=el('dashboard');
+  let auth,sdk,member={},authError='';
   const needs=['Medical assistance','Educational sponsorship','Financial assistance','Emergency relief','Food and essential supplies','Disability support'];
   const topics={
     Assistance:needs,
@@ -31,8 +32,16 @@ function communityUI({content,element,action,openDialog,account,preview}){
     'Participation certificate':['Event participation','Volunteer service','Internship'],
     'Appreciation letter':['Volunteering','Internship','Community partnership']
   };
+  async function api(path,method='GET',body){
+    if(preview&&method!=='GET')throw Error('Preview only. Changes and submissions are disabled.');
+    const headers={'X-Trust-Request':'1','Content-Type':'application/json'};
+    if(auth?.currentUser)headers['X-Member-Token']=await auth.currentUser.getIdToken();
+    const res=await fetch('/api/'+path,{method,headers,cache:'no-store',body:JSON.stringify(body)});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.error||'Please retry.');
+    return data;
+  }
   function apply(kind,selected){
-    const {member}=account;
     const form=el('request-form'),f=form.elements;
     form.reset();
     form.hidden=false;
@@ -100,39 +109,10 @@ function communityUI({content,element,action,openDialog,account,preview}){
       }else details.textContent='Please contact the trust for this transfer method.';
     };
   }
-  return {apply,api};
-}
-
-function accountUI({element,action,linkTo,openDialog,preview}){
-  const el=id=>document.getElementById(id);
-  const dashboard=el('dashboard');
-  let auth,sdk,member={},authError='',upcoming=[],loading=false;
-  async function api(path,method='GET',body){
-    if(preview&&method!=='GET')throw Error('Preview only. Changes and submissions are disabled.');
-    const headers={'X-Trust-Request':'1','Content-Type':'application/json'};
-    if(auth?.currentUser)headers['X-Member-Token']=await auth.currentUser.getIdToken();
-    const res=await fetch('/api/'+path,{method,headers,cache:'no-store',body:JSON.stringify(body)});
-    const data=await res.json();
-    if(!res.ok)throw Error(data.error||'Please retry.');
-    return data;
-  }
-  function showEvents(){
-    const box=dashboard.querySelector('details');
-    if(!box||!(member.profile?.events??true))return;
-    let after=box;
-    for(const e of upcoming.filter(x=>!x.sample).slice(0,2)){
-      const a=linkTo('Coming up · '+e.title,'#'+e.id);
-      a.onclick=()=>el('account').close();
-      after.after(a);
-      after=a;
-    }
-  }
-  function login(pending=false){
+  function login(){
     dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests, receive reports and manage your profile. You can browse and donate without signing in.'));
     const status=element('p',authError,'note');
-    status.setAttribute('role','status');
-    if(authError)dashboard.append(action('Retry sign-in',setup,'text-link'));
-    if(auth||pending){
+    if(auth){
       const google=action('Continue with Google',async()=>{
         try{await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());await refresh();}
         catch{status.textContent='Google sign-in did not finish. Please retry.';}
@@ -142,11 +122,9 @@ function accountUI({element,action,linkTo,openDialog,preview}){
       const label=element('label','Email address');
       label.append(email);
       const form=element('form');
-      const send=element('button','Send a sign-in link','btn outline');
-      form.append(label,send);
+      form.append(label,element('button','Send a sign-in link','btn outline'));
       form.onsubmit=async e=>{
         e.preventDefault();
-        if(send.disabled)return;
         try{
           await sdk.sendSignInLinkToEmail(auth,email.value,{url:location.origin+'/?account=1',handleCodeInApp:true});
           localStorage.setItem('trust-sign-in',email.value);
@@ -154,28 +132,14 @@ function accountUI({element,action,linkTo,openDialog,preview}){
         }catch{status.textContent='Could not send a sign-in link. Please try again.';}
       };
       dashboard.append(google,form);
-      if(pending){
-        google.disabled=send.disabled=true;
-        status.textContent='Connecting to sign-in…';
-        dashboard.append(status);
-        return ()=>{
-          google.disabled=send.disabled=false;
-          status.textContent='';
-        };
-      }
     }
     const native=linkTo('Continue with ChatGPT','/signin-with-chatgpt?return_to=%2F%3Faccount%3D1','btn outline');
     native.target='_top';
     dashboard.append(native,status);
   }
   async function refresh(){
-    if(loading)return;
-    loading=true;
     try{member=await api('member');}
-    catch(e){
-      dashboard.replaceChildren(element('p',e.message),action('Try again',refresh,'btn'));
-      return;
-    }finally{loading=false;}
+    catch(e){dashboard.textContent=e.message;return;}
     el('account-button').textContent=member.identity?'My dashboard':'Sign in';
     if(!member.identity)return login();
     const {identity,profile,requests}=member;
@@ -212,7 +176,11 @@ function accountUI({element,action,linkTo,openDialog,preview}){
     };
     box.append(form);
     dashboard.append(box);
-    showEvents();
+    if(profile?.events??true)for(const e of upcoming.filter(x=>!x.sample).slice(0,2)){
+      const a=linkTo('Coming up · '+e.title,'#'+e.id);
+      a.onclick=()=>el('account').close();
+      dashboard.append(a);
+    }
     if(profile?.updates??true){
       const answered=requests.filter(x=>x.reply||x.status!=='Received').length;
       if(answered)dashboard.append(element('p','Updates on '+answered+' of your requests.','note'));
@@ -238,18 +206,13 @@ function accountUI({element,action,linkTo,openDialog,preview}){
     },'danger'),message);
   }
   async function setup(){
-    authError='';
-    const firebaseOnly=el('account').hasAttribute('data-firebase-only')&&!preview;
-    const enableLogin=firebaseOnly?login(true):null;
     try{
       const {firebase}=await api('config');
       if(firebase&&!preview){
         const root='https://www.gstatic.com/firebasejs/11.10.0/';
-        const [app,authModule]=await Promise.all([
-          import(root+'firebase-app.js'),import(root+'firebase-auth.js')
-        ]);
-        sdk=authModule;
-        auth=sdk.getAuth(app.initializeApp(firebase));
+        const {initializeApp}=await import(root+'firebase-app.js');
+        sdk=await import(root+'firebase-auth.js');
+        auth=sdk.getAuth(initializeApp(firebase));
         await auth.authStateReady();
         if(sdk.isSignInWithEmailLink(auth,location.href)){
           const email=localStorage.getItem('trust-sign-in')||prompt('Confirm your email address');
@@ -257,18 +220,12 @@ function accountUI({element,action,linkTo,openDialog,preview}){
           localStorage.removeItem('trust-sign-in');
           history.replaceState(null,'','/?account=1');
         }
-        // The staging Worker requires a Firebase token for any member identity.
-        if(firebaseOnly&&!auth.currentUser)return enableLogin();
       }
-    }catch{authError='Could not connect to sign-in. Please try again.';}
+    }catch{authError='Additional sign-in methods are unavailable. Please retry later.';}
     await refresh();
+    if(new URLSearchParams(location.search).has('account'))openDialog('account');
   }
-  el('account-button').onclick=event=>{
-    event.preventDefault();
-    openDialog('account');
-    if(member.identity)refresh();
-  };
-  if(new URLSearchParams(location.search).has('account'))openDialog('account');
+  el('account-button').onclick=()=>{openDialog('account');refresh();};
   setup();
-  return {api,get member(){return member;},setUpcoming(events){upcoming=events;showEvents();}};
+  return {apply,api};
 }
