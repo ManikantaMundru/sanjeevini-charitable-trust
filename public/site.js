@@ -485,8 +485,10 @@ handleLegacyLink();
 motion.watch('.programmes article', 'flip');
 motion.watch('.trustees a', 'portrait');
 motion.watch('.story .photo', 'photo');
-motion.watch('.stats dd, #dates time', 'turn');
-motion.watch('#volunteer-cards article, #needs button', 'tile');
+motion.watch('.stats dd', 'turn');
+motion.watch('#dates article', 'event');
+motion.watch('#volunteer-cards article', 'flip');
+motion.watch('#needs button', 'tile');
 motion.watch('.story > div:last-child, .impact-grid .region, #voices figure, #volunteers .wrap, #celebrate .wrap, .contact .panel', 'rise');
 }
 
@@ -498,12 +500,14 @@ function createSiteMotion() {
   const effects = new WeakMap();
   const ease = 'cubic-bezier(.19,.78,.21,1)';
 
-  function play(node, transform, duration, delay = 0, opacity = .14) {
+  const cardEase = 'cubic-bezier(.27,.36,.16,1)';
+
+  function play(node, transform, duration, delay = 0, opacity = .14, easing = ease) {
     if (!node?.animate || preference.matches || document.hidden || node.matches(':focus-within')) return;
     running.get(node)?.cancel();
     const animation = node.animate(
       [{ transform, opacity }, { transform: 'none', opacity: 1 }],
-      { duration, delay, easing: ease, fill: 'backwards' }
+      { duration, delay, easing, fill: 'backwards' }
     );
     running.set(node, animation);
     animation.oncancel = animation.onfinish = () => {
@@ -531,7 +535,17 @@ function createSiteMotion() {
         play(node, 'perspective(1050px) translateY(15px) rotateY(' + (small ? -22 : -46) + 'deg)', duration + 80, delay);
         break;
       case 'flip':
-        play(node, 'perspective(980px) translateY(21px) rotateX(' + (small ? 19 : 39) + 'deg)', duration, delay);
+        play(node, small
+          ? 'perspective(1000px) translateY(12px) rotateX(-21deg)'
+          : 'perspective(1100px) translateY(22px) rotateX(-48deg)',
+          duration, delay, .08, cardEase);
+        break;
+      case 'event':
+        // Keep wide rows almost flat so their links stay easy to track.
+        play(node, small
+          ? 'perspective(1400px) translateY(8px) rotateX(-10deg)'
+          : 'perspective(1800px) translateY(12px) rotateX(-24deg)',
+          small ? 390 : 570, delay, .28, cardEase);
         break;
       case 'turn':
         play(node, 'perspective(900px) rotateX(-58deg)', 580, delay);
@@ -547,7 +561,7 @@ function createSiteMotion() {
     }
   }
 
-  // Stagger neighbours in the same row, never a whole album or a long list.
+  // Stagger a row or the events entering together, with a short cap for long lists.
   function reveal(entries) {
     const rows = new Map();
     for (const entry of entries) {
@@ -555,10 +569,12 @@ function createSiteMotion() {
       const node = entry.target;
       observer.unobserve(node);
       if (preference.matches || !node.isConnected || entry.boundingClientRect.top < 0) continue;
-      const row = Math.round(entry.boundingClientRect.top / 8);
-      const slot = rows.get(row) || 0;
-      rows.set(row, slot + 1);
-      enter(node, effects.get(node), Math.min(3, slot) * (compact.matches ? 60 : 95));
+      const effect = effects.get(node);
+      const group = effect === 'event' ? 'events' : Math.round(entry.boundingClientRect.top / 8);
+      const slot = rows.get(group) || 0;
+      rows.set(group, slot + 1);
+      const interval = compact.matches ? 55 : effect === 'event' ? 70 : 95;
+      enter(node, effect, Math.min(3, slot) * interval);
     }
   }
   const observer = typeof IntersectionObserver === 'function'

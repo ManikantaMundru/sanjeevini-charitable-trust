@@ -44,6 +44,16 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
+  .programmes article, #posts button, #volunteer-cards article, #dates article {
+    transform-origin: 50% 20%;
+  }
+  #dates time {
+    transition: background-color .28s, color .28s;
+  }
+  #dates article:focus-within time {
+    background-color: var(--green);
+    color: white;
+  }
   @keyframes canopy {
     from { transform: scale(1.045); }
     to { transform: scale(1); }
@@ -112,6 +122,23 @@
     .badge, .trustees img, .trustees svg, #posts button img, .photo::after {
       transition: translate .52s var(--ease-out), rotate .6s var(--ease-out), box-shadow .5s, filter .4s;
     }
+    #dates article:hover time {
+      background-color: var(--green);
+      color: white;
+    }
+    #volunteer-cards article {
+      transition: translate .38s var(--ease-out), box-shadow .38s var(--ease-out);
+    }
+    #volunteer-cards article:hover {
+      translate: 0 -4px;
+      box-shadow: 0 16px 30px -20px #163e2f59;
+    }
+    #volunteer-cards article::after {
+      scale: 0 1;
+      transform-origin: left;
+      transition: scale .42s var(--ease-out);
+    }
+    #volunteer-cards article:hover::after { scale: 1 1; }
     .programmes article:hover .badge { rotate: 9deg; translate: 0 -5px; }
     .trustees a:hover img, #posts button:hover img, #needs button:hover {
       translate: 0 -5px;

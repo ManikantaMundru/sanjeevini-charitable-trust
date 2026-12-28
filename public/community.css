@@ -11,7 +11,26 @@
 .trustees span{font:1.52rem/1.16 var(--head)}
 .trustees small{font:1rem Body,sans-serif}
 #volunteer-cards{grid-template-columns:repeat(3,1fr);margin:1.6rem 0 2.2rem}
-#volunteer-cards article{padding:1.7rem 0;border-top:2px solid #98b182}
+#volunteer-cards article {
+  position: relative;
+  min-width: 0;
+  padding: clamp(1.35rem, 2.25vw, 2rem);
+  background: linear-gradient(140deg, #edf4e6, #f5f7ec);
+  border-radius: 1.25rem 1.25rem 1.25rem .2rem;
+  overflow-wrap: anywhere;
+}
+#volunteer-cards article::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 36%;
+  height: 3px;
+  background: linear-gradient(90deg, #417344, #a4bf69);
+  border-radius: 0 3px 3px;
+}
+#volunteer-cards p { margin: 0; max-width: none; }
+#volunteer-cards .eyebrow { letter-spacing: .09em; line-height: 1.5; }
 #volunteer-cards h3{font-size:1.75rem;margin:.8rem 0}
 #volunteer-profiles .pathways{border-radius:15px}
 #volunteers .btn{display:inline-flex;margin:0 .45rem .6rem 0}
@@ -45,7 +64,7 @@ label.tick input{width:auto;accent-color:var(--green)}
 @media(max-width:900px){
   .trustees{grid-template-columns:repeat(2,1fr);gap:1.6rem}
   #support{grid-template-columns:1fr;gap:2rem}
-  #volunteer-cards{grid-template-columns:1fr;gap:.25rem}
+  #volunteer-cards{grid-template-columns:1fr;gap:1rem}
   #dates article{flex-wrap:wrap}
   #dates .event-actions{width:100%;max-width:100%}
 }
