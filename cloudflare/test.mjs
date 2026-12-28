@@ -66,4 +66,34 @@ await checkCode(browser(member), 403, 'EDITOR');
 await checkCode(browser(owner, 'bad-assertion'), 403, 'TOKEN');
 await checkCode(browser(await sign(env.TRUST_EDITOR_EMAIL, 'different')), 403, 'AUD');
 await checkCode(browser('invalid'), 403, 'TOKEN');
+// Firebase and Access have separate identities, even with the same email.
+const withFirebase = {
+  ...env,
+  FIREBASE_PROJECT_ID: 'demo', FIREBASE_APP_ID: 'test', FIREBASE_API_KEY: 'fake',
+  DB: { prepare() {
+    return { bind() { return this; }, first: async () => null, all: async () => ({ results: [] }) };
+  } }
+};
+const memberInfo = async settings => (await request('/api/member', owner, settings)).json();
+assert.equal((await memberInfo({ ...env, DB: withFirebase.DB })).identity.role, 'Owner');
+assert.equal((await memberInfo(withFirebase)).identity, null);
+assert.equal((await request('/api/draft', owner, withFirebase)).status, 200);
+assert.equal((await request('/api/draft', member, withFirebase)).status, 403);
+assert.equal((await request('/api/member', null, withFirebase)).status, 403);
+globalThis.fetch = async (url, options) => {
+  assert.equal(String(url), 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=fake');
+  return JSON.parse(options.body).idToken === 'member-test'
+    ? Response.json({ users: [{ localId: 'test-id', email: env.TRUST_EDITOR_EMAIL, emailVerified: true }] })
+    : new Response(null, { status: 400 });
+};
+function signedIn(path, access, token) {
+  return worker.fetch(new Request('https://test.invalid' + path, {
+    headers: { 'Cf-Access-Jwt-Assertion': access, 'X-Member-Token': token }
+  }), withFirebase);
+}
+const result = await signedIn('/api/member', owner, 'member-test');
+assert.equal((await result.json()).identity.role, 'Member');
+assert.equal((await signedIn('/api/member', owner, 'bad')).status, 401);
+assert.equal((await signedIn('/api/draft', member, 'member-test')).status, 403);
+console.log('Member sign-in isolation checks passed.');
 console.log('Private preview, signed identities, roles, assets and API checks passed.');

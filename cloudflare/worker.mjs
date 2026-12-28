@@ -76,6 +76,12 @@ export default {
 
     const url = new URL(request.url);
     const path = url.pathname;
+    // Cloudflare still gates the entire preview. When Firebase is configured,
+    // visiting it must not silently sign the tester into a member account.
+    const memberRoute = path === '/api/member' || path === '/api/requests';
+    if (memberRoute && env.FIREBASE_PROJECT_ID && env.FIREBASE_APP_ID && env.FIREBASE_API_KEY) {
+      return handle(request, env, null);
+    }
     if (path.startsWith('/api/')) return handle(request, env, user);
 
     if (path === '/admin' || path === '/admin/' || path === '/editor.html') {

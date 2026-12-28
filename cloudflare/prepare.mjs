@@ -74,7 +74,7 @@ for (const page of ['homepage.html', 'editor.html']) {
 const community = (await source('public/community.js'))
   .replace('/signout-with-chatgpt?return_to=%2F', '/cdn-cgi/access/logout')
   .replace(/    const native=linkTo\('Continue with ChatGPT'[\s\S]*?dashboard\.append\(native,status\);/,
-    "    dashboard.append(linkTo('Sign in with Cloudflare Access','/','btn outline'),status);");
+    "    dashboard.append(status);");
 if (community.includes('with-chatgpt')) throw new Error('Review sign-in routes.');
 await asset('community.js', community);
 await writeFile('wrangler.json', JSON.stringify(config, null, 2) + '\n');
