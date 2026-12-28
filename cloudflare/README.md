@@ -97,6 +97,8 @@ Keep the existing staging Worker and Access policy intact. Use the complete repo
 | Build command | Leave empty |
 | Deploy command | `node deploy.mjs --import` |
 
+If the first build says **root directory not found**, check the branch on the failed build first. The deployment folder exists on `cloudflare-production`. In Settings → Builds, save that branch and set the root path to `/cloudflare`. Start a fresh build of the latest production commit. [Retry](https://developers.cloudflare.com/api/builds/methods/retry/) uses the original branch and commit, even after a settings change. The deploy log should show the production preflight before database discovery.
+
 For an offline build from the cloudflare directory, install dependencies with `npm ci`, set `PRODUCTION_D1_ID` and `STAGING_D1_ID` in the shell and run `node deploy.mjs --dry-run --import`. No remote migration or deploy runs in this mode. The production ID fingerprint is in deploy.mjs. Update it only after reviewing a database replacement.
 
 3. Create a separate Cloudflare Access application for the entire `admin.sanjeevinicharitabletrust.in` hostname, restricted to the owner. Configure production runtime `ACCESS_TEAM`, this application's `ACCESS_AUD` and `TRUST_EDITOR_EMAIL`. Add just the admin hostname as a Worker custom domain once DNS is active. Check signed-out access, then open `https://admin.sanjeevinicharitabletrust.in/admin`. Public hostnames ignore Access identities and cannot act as the owner.

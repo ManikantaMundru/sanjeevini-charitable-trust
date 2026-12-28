@@ -14,6 +14,7 @@ if (env.WORKERS_CI_BRANCH && env.WORKERS_CI_BRANCH !== 'cloudflare-production')
 if (env.WRANGLER_CI_OVERRIDE_NAME && env.WRANGLER_CI_OVERRIDE_NAME !== worker)
   throw Error('Select the sanjeevini-production Worker before deploying.');
 
+console.log('Production preflight · sanjeevini-production · ' + (env.WORKERS_CI_BRANCH || 'branch unavailable'));
 const run = (...args) => execFileSync(process.execPath, args, {stdio: 'inherit'});
 const cli = './node_modules/wrangler/bin/wrangler.js';
 const config = 'generated/production/wrangler.json';
