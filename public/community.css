@@ -1,7 +1,50 @@
-#account-button{font-weight:700;color:#ecffc2;white-space:nowrap}
+.header-actions{display:flex;align-items:center;gap:.65rem;flex-shrink:0}
+.header-actions .btn{white-space:nowrap;flex-wrap:nowrap;gap:.45rem;padding:.7rem 1.15rem;min-height:47px}
+#account-button{color:var(--forest);border:1.5px solid var(--green);background:#e8f2df}
+#account-button:hover,#account-button:focus-visible{background:#d5e9c4;box-shadow:0 3px 10px #164f3614}
+header .bar{gap:1rem}
+header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
+@media(min-width:1431px) and (max-width:1599px){header .bar{width:min(92%,1320px)}}
+@media(min-width:1001px) and (max-width:1430px){
+  header .bar{width:94%;gap:.65rem}
+  header nav{font-size:.92rem;gap:1.05vw}
+  header .identity img{width:48px}
+  header .identity span{font-size:1.65rem}
+  header .identity small{font-size:.57rem}
+  .header-actions .btn{font-size:.92rem;padding-inline:.9rem}
+}
+@media(min-width:1001px) and (max-width:1180px){
+  header .bar{width:96%;gap:.5rem}
+  header nav{font-size:.875rem;gap:.85vw}
+  .header-actions .btn{padding-inline:.75rem}
+  .header-actions .give-now,.header-actions .give .icon{display:none}
+}
+@media(max-width:1000px){
+  .header-actions{margin-left:auto}
+  header nav.visible{gap:.2rem}
+}
+@media(max-width:740px){
+  header .bar,.header-actions{gap:.5rem}
+  .header-actions .btn{min-height:43px;padding:.55rem .84rem;font-size:.92rem}
+}
+@media(max-width:540px){
+  header .bar{width:94%;gap:.4rem}
+  .header-actions{gap:.38rem}
+  .header-actions .btn{padding-inline:.7rem;gap:.3rem;font-size:.88rem}
+  .header-actions .give-now,.header-actions .give .icon{display:none}
+}
+@media(max-width:430px){
+  header .bar{gap:.25rem}
+  .header-actions .btn{padding-inline:.57rem;font-size:.84rem}
+  .header-actions .icon{display:none}
+}
+@media(max-width:355px){
+  header .bar .identity img{display:none}
+  .header-actions .btn{padding-inline:.5rem}
+}
 .pathways,.event-links{display:flex;align-items:center;justify-content:center;gap:.75rem 2rem;flex-wrap:wrap}
 .pathways{background:#eaf2dc;color:#174432;padding:1.4rem 5%;font-weight:700}
-.pathways>*:hover,#account-button:hover{text-decoration:underline}
+.pathways>*:hover{text-decoration:underline}
 #trustees{min-height:78vh;display:flex;flex-direction:column;justify-content:center}
 #trustees h2,#support h2,#volunteer-list h2,#celebrate h2{margin:.65rem 0 1.5rem}
 .trustees,#volunteer-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.1vw}
@@ -60,6 +103,20 @@
 label.tick{display:flex;align-items:baseline;gap:.55rem;font-weight:400}
 label.tick input{width:auto;accent-color:var(--green)}
 #other-payments:not(:empty){background:#eef4e5;border-radius:1.1rem;padding:1rem;margin:1rem 0}
+#other-payments h3{margin:0}
+.transfer-routes{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin:.75rem 0}
+.transfer-routes>div{padding:.6rem .65rem;border:1px solid #c4d6bb;border-radius:.75rem;background:#ffffffb0}
+.transfer-routes .selected{color:white;background:var(--green);border-color:var(--green)}
+.transfer-routes span{display:block;font-size:.81rem;line-height:1.35}
+.transfer-bank{margin:.65rem 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem .85rem;padding:.8rem;background:white;border-radius:.8rem;font-size:.92rem}
+.transfer-bank dt{color:var(--copy)}
+.transfer-bank dd{margin:0;font-weight:700;user-select:all}
+.gift-details:empty{display:none}
+@media(max-width:450px){
+  .transfer-bank{grid-template-columns:1fr;gap:0}
+  .transfer-bank dt:not(:first-child){margin-top:.55rem}
+  .transfer-routes>div{padding:.55rem;font-size:.86rem}
+}
 #other-payments label{display:block;margin:0 0 .65rem}
 .gift-preview{display:block;color:#715021;font-size:.89rem;margin-bottom:.8rem}
 .gift-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}

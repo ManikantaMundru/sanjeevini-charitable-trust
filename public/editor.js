@@ -197,7 +197,13 @@ function render() {
     summary.append(node('strong','Payment setup'),
       node('p','UPI below ₹1,00,000 · '+(method?.qr?'QR image added':'Off')),
       node('p','Bank transfer from ₹1,00,000 · '+(method?.account?'Account ending in '+method.account.slice(-4):'Off')),
-      node('p','Save a draft, then open Preview and select Donate now to test both amounts. Preview hides payment details.'));
+      node('p','Save a draft, then open Preview and select Donate to check the QR image and bank details. Do not make a test payment.'));
+    if(draftRevision!=='initial'&&!dirty()){
+      const check=link('Review saved donation methods','/?preview=1#/donate');
+      check.target='_blank';
+      check.rel='noopener';
+      summary.append(check);
+    }
     body.append(summary);
   }
   if(section==='photos'||section==='pending')uploadPanel(body);

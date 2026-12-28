@@ -92,6 +92,15 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   const simulation=preview||!online?.querySelector('a[href]');
   if(simulation||pay.qr||pay.account){
     const panel=el('other-payments');
+    const routes=element('div','','transfer-routes');
+    function route(title,limit){
+      const tile=element('div');
+      tile.append(element('strong',title),element('span',limit));
+      routes.append(tile);
+      return tile;
+    }
+    const qrRoute=route('UPI QR','Below ₹1,00,000');
+    const bankRoute=route('Bank transfer','₹1,00,000 and above');
     const amount=element('input');
     Object.assign(amount,{type:'text',inputMode:'numeric',placeholder:'Enter whole rupees',maxLength:16,autocomplete:'off'});
     const label=element('label','Donation amount (₹)');
@@ -107,35 +116,48 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
         update();
       }));
     }
-    if(simulation)panel.append(element('strong','Preview only · Payments are disabled','gift-preview'));
+    panel.append(element('h3','Direct transfer'),routes);
+    if(simulation)panel.append(element('strong',preview?'Owner preview · Check details only. Do not pay.':'Test mode · No payments','gift-preview'));
     panel.append(label,options,details);
     function update(){
-      const raw=amount.value.trim();
-      const value=Number(raw);
-      const valid=/^[0-9]+$/.test(raw)&&Number.isSafeInteger(value)&&value>0;
+      const raw=amount.value.trim().replace(/^₹\s*/,'');
+      const value=Number(raw.replaceAll(',',''));
+      const valid=Number.isSafeInteger(value)&&value>0&&(/^\d+$/.test(raw)||raw===value.toLocaleString('en-IN')||raw===value.toLocaleString('en-US'));
+      qrRoute.classList.toggle('selected',valid&&value<100000);
+      bankRoute.classList.toggle('selected',valid&&value>=100000);
       Array.from(options.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(valid&&amounts[i]===value)));
       details.replaceChildren();
       if(!valid){
         if(raw)details.append(element('p','Enter a positive amount in whole rupees using digits only.'));
-        else details.append(element('p','UPI below ₹1,00,000 · Bank transfer from ₹1,00,000','note'));
         return;
       }
       const upi=value<100000;
       const ready=upi?pay.qr:pay.account&&pay.holder&&pay.bank&&pay.ifsc;
       details.append(element('strong',(upi?'UPI':'Bank transfer')+' · '+money(value)));
-      if(simulation){
-        const configured=upi?'QR image added.':'Bank details added.';
-        const missing=upi?'No QR image added.':'No bank details added.';
-        details.append(element('p',(ready?configured:missing)+' Payment details stay hidden in this preview.'));
-      }else if(!ready){
-        details.append(element('p','This option is currently unavailable. Please contact the trust for help.'));
-      }else if(upi){
+      if(!ready){
+        const missing=upi?'No UPI QR image added.':'No bank details added.';
+        details.append(element('p',simulation?missing+' Set up this option under Donation methods.':'This option is currently unavailable. Please contact the trust for help.'));
+        return;
+      }
+      if(simulation&&!preview){
+        details.append(element('p',(upi?'UPI QR added.':'Bank details added.')+' Open the saved draft in the trust office to review the details.'));
+        return;
+      }
+      if(upi){
         const img=new Image();
-        img.alt='Trust UPI QR code';
+        img.alt='Sanjeevini Charitable Trust UPI QR code';
+        img.onerror=()=>{
+          img.replaceWith(element('p','The QR image could not load. Please contact the trust.'));
+        };
         img.src=pay.qr;
-        details.append(element('p','Scan in your UPI app. Check the recipient and enter '+money(value)+' before approving.'),img);
+        if(!preview)details.append(element('p','Scan in your UPI app. Check the recipient and enter '+money(value)+' before approving.'));
+        details.append(img);
       }else{
-        for(const line of [pay.holder,pay.bank,'Account number '+pay.account,'IFSC '+pay.ifsc])details.append(element('div',line));
+        const account=element('dl','','transfer-bank');
+        for(const [key,text] of [['Beneficiary',pay.holder],['Bank and branch',pay.bank],['Account number',pay.account],['IFSC',pay.ifsc]]){
+          account.append(element('dt',key),element('dd',text));
+        }
+        details.append(account);
       }
     }
     amount.oninput=update;
@@ -173,7 +195,7 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   async function refresh(){
     try{member=await api('member');}
     catch(e){dashboard.textContent=e.message;return;}
-    el('account-button').textContent=member.identity?'My dashboard':'Sign in';
+    el('account-label').textContent=member.identity?'Dashboard':'Sign in';
     if(!member.identity)return login();
     const {identity,profile,requests}=member;
     dashboard.replaceChildren(element('div',identity.role+' · '+identity.email,'eyebrow'),element('h2','My dashboard'));

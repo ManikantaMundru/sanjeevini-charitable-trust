@@ -37,7 +37,6 @@
       <a class="top-mail" href="mailto:sanjeevinicharitabletrusts@gmail.com"><svg class="icon"><use href="#mail"/></svg>sanjeevinicharitabletrusts@gmail.com</a>
       <a href="https://wa.me/919880798085" rel="noopener noreferrer" target="_blank"><svg class="icon"><use href="#chat"/></svg>WhatsApp</a>
       <a href="https://www.facebook.com/p/Sanjeevini-Charitable-Trust-100064478990400/" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-9h3l.6-4H14V6.7C14 5 14.7 5 18 5V1.5A22 22 0 0 0 15 1c-3.6 0-5.3 2.1-5.3 5.3V9H6v4h3.7v9Z"/></svg></a>
-      <button id="account-button" data-open="account">Sign in</button>
     </div>
   </div>
   <header>
@@ -56,7 +55,13 @@
         <a href="#documents">Documents</a>
         <a href="#contact">Contact</a>
       </nav>
-      <button class="btn give" data-open="donate"><svg class="icon"><use href="#heart"/></svg>Donate now</button>
+      <div class="header-actions">
+        <button id="account-button" class="btn" data-open="account" aria-haspopup="dialog" aria-controls="account">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+          <span id="account-label">Sign in</span>
+        </button>
+        <button class="btn give" data-open="donate"><svg class="icon" aria-hidden="true"><use href="#heart"/></svg><span>Donate<span class="give-now"> now</span></span></button>
+      </div>
       <button class="menu" aria-controls="navigation" aria-label="Toggle menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
     </div>
   </header>
