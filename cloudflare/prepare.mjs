@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
@@ -32,6 +32,15 @@ const config = {
 await rm('generated/assets', { recursive: true, force: true });
 await mkdir('generated/assets', { recursive: true });
 await cp('../public', 'generated/assets', { recursive: true });
+
+// Stop an incomplete checkout before it can replace a working preview.
+const required = [
+  'styles.css', 'sections.css', 'community.css', 'motion.css', 'editor.css',
+  'site.js', 'community.js', 'content.js', 'editor.js', 'office.js', 'tree.svg'
+];
+for (const file of required) {
+  await access('generated/assets/' + file);
+}
 
 const source = file => readFile('../' + file, 'utf8');
 const asset = (file, data) => writeFile('generated/assets/' + file, data);
