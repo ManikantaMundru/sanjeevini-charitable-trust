@@ -10,7 +10,7 @@ if (!/^[0-9a-f]{32}$/i.test(account || '') ||
 }
 
 const config = {
-  name: 'sanjeevini-staging',
+  name: 'sanjeevini-charitable-trust',
   account_id: account,
   main: 'worker.mjs',
   compatibility_date: '2026-05-15',
