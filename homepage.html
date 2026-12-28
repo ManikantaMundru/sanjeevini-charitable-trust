@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="/sections.css">
   <script src="content.js" defer></script>
+  <link rel="stylesheet" href="/community.css">
+  <script src="/community.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -34,6 +36,7 @@
       <a class="top-mail" href="mailto:sanjeevinicharitabletrusts@gmail.com"><svg class="icon"><use href="#mail"/></svg>sanjeevinicharitabletrusts@gmail.com</a>
       <a href="https://wa.me/919880798085" rel="noopener noreferrer" target="_blank"><svg class="icon"><use href="#chat"/></svg>WhatsApp</a>
       <a href="https://www.facebook.com/p/Sanjeevini-Charitable-Trust-100064478990400/" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-9h3l.6-4H14V6.7C14 5 14.7 5 18 5V1.5A22 22 0 0 0 15 1c-3.6 0-5.3 2.1-5.3 5.3V9H6v4h3.7v9Z"/></svg></a>
+      <button id="account-button" data-open="account">Sign in</button>
     </div>
   </div>
   <header>
@@ -88,6 +91,10 @@
       <svg class="wave" viewBox="0 0 1440 52" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26C255 65 436 33 687 24S1165 61 1440 8V53H0Z"/></svg>
     </section>
 
+    <div class="pathways">
+      <a href="#volunteers">Get involved</a><a href="#support">Request assistance</a>
+      <a href="#celebrate">Celebrate by Giving</a><a href="#trustees">Meet our trustees</a>
+    </div>
     <section class="wrap section work" id="work">
       <h2 class="flourish"><svg><use href="#sprig"/></svg>How we help<svg><use href="#sprig"/></svg></h2>
       <div class="programmes">
@@ -120,12 +127,22 @@
           <h2>In Bengaluru,<br><em>since 1998.</em></h2>
           <p>Sometimes a lesson starts with a slate, a piece of chalk and someone willing to sit beside a child.</p>
           <p>That kind of personal attention is at the heart of Sanjeevini Charitable Trust. We bring neighbours, volunteers and donors together to help families in Karnataka with learning, health and food.</p>
-          <button class="btn" data-open="trustees">Meet our trustees</button>
+          <a class="btn" href="#trustees">Meet our trustees</a>
         </div>
       </div>
     </section>
 
 
+    <section class="wrap section" id="trustees">
+      <div class="eyebrow">People behind the trust</div>
+      <h2>Meet our trustees</h2>
+    <div class="trustees">
+      <a href="mailto:president@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/hmvijaykumar.jpg" alt=""><span>Vijay Kumar HM<small>President</small></span><svg class="icon"><use href="#mail"/></svg></a>
+      <a href="mailto:secretary@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/malleswari.png" alt=""><span>Vangavolu Nagamalleswari<small>General Secretary</small></span><svg class="icon"><use href="#mail"/></svg></a>
+      <a href="mailto:treasurer@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/radha.jpg" alt=""><span>Anuradha P<small>Treasurer</small></span><svg class="icon"><use href="#mail"/></svg></a>
+      <a href="mailto:trustee@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/pranay.jpeg" alt=""><span>Pranay Karthik Vangavolu<small>Trustee</small></span><svg class="icon"><use href="#mail"/></svg></a>
+    </div>
+    </section>
     <section id="impact" class="wrap section">
       <div class="impact-grid">
         <div class="map">
@@ -161,12 +178,20 @@
       <h2>Upcoming events</h2>
       <div id="dates"></div>
     </section>
-    <section class="landscape">
+    <section class="landscape" id="volunteers">
       <div class="wrap">
         <div class="eyebrow">Volunteer with Sanjeevini</div>
         <h2>Give an afternoon.</h2>
         <p>Read with a child, lend a hand at a health camp or serve a meal. Tell us when you’re free and what you’d like to do.</p>
         <button class="btn gold" data-open="volunteer"><svg class="icon"><use href="#people"/></svg>Volunteer with us</button>
+        <button class="btn glass" data-request="Internship">Apply for an internship</button>
+      </div>
+    </section>
+    <section class="wrap section" id="volunteer-profiles">
+      <div id="volunteer-list"><div class="eyebrow">Our community</div><h2>Meet our volunteers</h2><div id="volunteer-cards"></div></div>
+      <div class="pathways">
+        <button data-request="Participation certificate">Request a participation certificate</button>
+        <button data-request="Appreciation letter">Request an appreciation letter</button>
       </div>
     </section>
     <section class="section wrap" id="stories">
@@ -185,9 +210,22 @@
         <h2>Life at Sanjeevini</h2></div>
         <button class="btn outline" id="expand" aria-expanded="false" aria-controls="photos">View all 8 photos</button>
       </div>
-      <div id="photos"></div>
+      <div id="album-filters" class="cities"></div><div id="photos"></div>
     </section>
 
+    <section id="celebrate">
+      <div class="wrap section">
+        <div class="eyebrow">On a day that matters to you</div>
+        <h2>Celebrate by Giving</h2>
+        <p>Sponsor a birthday meal, give school supplies on your anniversary or dedicate a medical camp to someone you love. We’ll agree on the details with you and share an impact report after the activity.</p>
+        <button class="btn gold" data-request="Celebration">Plan an activity</button>
+      </div>
+    </section>
+    <section class="wrap section" id="support">
+      <div><div class="eyebrow">Request assistance</div><h2>How can we help?</h2>
+        <p>Choose the support you need. Share a few details so the team can follow up. This form is for initial enquiries and is not monitored for urgent emergencies.</p></div>
+      <div id="needs"></div>
+    </section>
     <section id="documents" class="tint">
       <div class="wrap section">
         <div class="eyebrow"><svg class="icon"><use href="#sprout"/></svg>Transparency</div>
@@ -227,7 +265,7 @@
   <footer class="wrap">
     <a href="#home" class="identity"><img src="tree.svg" width="52" height="50" alt=""><span>Sanjeevini<small>Charitable Trust</small></span></a>
     <div class="links">
-      <button data-open="trustees">Trustees</button>
+      <a href="#trustees">Trustees</a>
       <a href="#voices">What people say</a><a href="#events">Events</a>
       <a href="/admin" target="_top">Admin</a>
       <button data-open="info">Policies &amp; records</button>
@@ -236,6 +274,27 @@
     <small>Landscape photos by <a href="https://unsplash.com/photos/YkGeGP4HxbY" target="_blank" rel="noopener">Chloe</a> and <a href="https://unsplash.com/photos/PKv7eyhy26M" rel="noopener noreferrer" target="_blank">Bryan White</a> on Unsplash</small>
   </footer>
 
+  <dialog id="account" aria-label="My account">
+    <button class="close" aria-label="Close">×</button>
+    <div id="dashboard">Opening your account…</div>
+  </dialog>
+  <dialog id="apply-now" aria-labelledby="apply-title">
+    <button class="close" aria-label="Close">×</button>
+    <div class="eyebrow">Sanjeevini Charitable Trust</div>
+    <h2 id="apply-title"></h2>
+    <p id="apply-intro"></p>
+    <form id="request-form">
+      <label>Name<input name="name" autocomplete="name" required maxlength="80"></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required maxlength="180"></label>
+      <label><span id="topic-caption"></span><select name="topic"></select></label>
+      <label id="occasion-date">Preferred date<input name="date" type="date"></label>
+      <label><span id="note-caption"></span><textarea name="note" required maxlength="1200" rows="3"></textarea></label>
+      <input tabindex="-1" name="website" hidden>
+      <label class="tick"><input name="consent" type="checkbox" required> I agree to the trust storing this request and contacting me by email.</label>
+      <button class="btn" type="submit">Send request</button>
+    </form>
+    <p role="status"></p>
+  </dialog>
   <dialog id="donate" aria-labelledby="donate-title">
     <button class="close" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
     <div class="eyebrow"><svg class="icon"><use href="#heart"/></svg>Make a donation</div>
@@ -244,16 +303,18 @@
     <p>Enter your chosen amount on Razorpay. Check that the recipient is <strong>Sanjeevini Charitable Trust</strong> before you pay.</p>
     <a class="btn" href="https://razorpay.me/@sanjeevinicharitabletrust" target="_blank" rel="noopener noreferrer">Continue to Razorpay</a>
     <p class="note">Opens in a new tab. For a receipt or questions about eligibility, <a href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Donation%20enquiry">contact the trust</a>.</p>
+    <div id="other-payments"></div>
+    <button class="text-link" data-request="Celebration">Sponsor a special occasion</button><br>
     <button data-open="info" class="text-link">Payment policies and trust records</button>
   </dialog>
   <dialog id="volunteer" aria-labelledby="volunteer-title">
     <button class="close" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
     <div class="eyebrow"><svg class="icon"><use href="#people"/></svg>Volunteer enquiry</div>
     <h2 id="volunteer-title">Lend a hand</h2>
-    <p>Send an enquiry to the trust’s inbox, or prepare a draft in WhatsApp or email.</p>
+    <p>Send a volunteer request to the trust or prepare a draft in WhatsApp or email. By submitting, you agree to the trust storing your request and contacting you.</p>
     <form id="enquiry">
       <label>Your name<input name="name" autocomplete="name" required maxlength="70" pattern=".*\S.*" placeholder="Full name"></label>
-      <label>Email for inbox enquiries<input name="email" type="email" maxlength="180" autocomplete="email"></label>
+      <label>Email for volunteer requests<input name="email" type="email" maxlength="180" autocomplete="email"></label>
       <label>I'm interested in
         <select name="interest"><option>Any opportunity</option><option>Education</option><option>Healthcare</option><option>Community meals</option><option>Event support</option></select>
       </label>
@@ -266,16 +327,7 @@
       <div class="note" id="handoff" role="status"></div>
     </form>
   </dialog>
-  <dialog id="trustees" aria-labelledby="trustees-title">
-    <button class="close" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
-    <h2 id="trustees-title">Our trustees</h2>
-    <div class="trustees">
-      <a href="mailto:president@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/hmvijaykumar.jpg" alt=""><span>Vijay Kumar HM<small>President</small></span><svg class="icon"><use href="#mail"/></svg></a>
-      <a href="mailto:secretary@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/malleswari.png" alt=""><span>Vangavolu Nagamalleswari<small>General Secretary</small></span><svg class="icon"><use href="#mail"/></svg></a>
-      <a href="mailto:treasurer@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/radha.jpg" alt=""><span>Anuradha P<small>Treasurer</small></span><svg class="icon"><use href="#mail"/></svg></a>
-      <a href="mailto:trustee@sanjeevinicharitabletrust.in"><img loading="lazy" src="images/pranay.jpeg" alt=""><span>Pranay Karthik Vangavolu<small>Trustee</small></span><svg class="icon"><use href="#mail"/></svg></a>
-    </div>
-  </dialog>
+
   <dialog id="info" aria-labelledby="info-title">
     <button class="close" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
     <h2 id="info-title">Policies &amp; records</h2>
@@ -283,7 +335,7 @@
     <p>To request registration documents, recent accounts or information about 80G eligibility, contact the trust directly.</p>
     <a class="text-link" href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Request%20for%20trust%20documents">Request documents by email</a>
     <h3>Contact and privacy</h3>
-    <p>Contact and volunteer submissions are stored in the trust’s private inbox so the team can respond. If you choose WhatsApp or email, that app receives a draft for you to review and send instead. Please leave sensitive personal and medical details out of enquiries.</p>
+    <p>The trust stores your contact details and requests privately for follow-up. Signed-in requests also appear on your dashboard. Deleting a site account removes its profile and linked requests. Contact us separately to remove guest requests or inbox messages. If you choose WhatsApp or email, that app receives a draft for you to review and send instead. Please leave sensitive personal and medical details out of enquiries.</p>
     <h3>Donation policies</h3>
     <p>Razorpay handles the payment. The trust’s payment policies open in a new tab.</p>
     <div class="links">
@@ -298,7 +350,7 @@
     <div class="article-body">
       <div class="eyebrow"></div>
       <h2 id="article-title"></h2>
-      <div class="prose"></div>
+      <div class="prose"></div><div id="post-album"></div>
       <button class="btn" data-open="volunteer">Volunteer with us</button>
     </div>
   </dialog>

@@ -217,7 +217,13 @@ enquiry.onsubmit = event => {
   ].filter(Boolean).join('\n');
   if (event.submitter?.value==='inbox') {
     if(!data.get('email').trim()){ $('#handoff').textContent='Enter an email address so the team can reply.'; enquiry.elements.email.focus(); return; }
-    return send(enquiry,{name:data.get('name'),email:data.get('email'),subject:'Volunteer · '+interest,message:text},$('#handoff'));
+    const submit=event.submitter;
+    submit.disabled=true;
+    memberUI.api('requests','POST',{kind:'Volunteer',topic:interest,note:text,email:data.get('email'),name:data.get('name'),consent:true})
+      .then(result=>{enquiry.reset();$('#handoff').textContent='Thank you. Request received · '+result.reference;})
+      .catch(error=>$('#handoff').textContent=error.message)
+      .finally(()=>submit.disabled=false);
+    return;
   }
   const message = encodeURIComponent(text);
   const whatsapp = event.submitter?.value !== 'email';
@@ -292,6 +298,8 @@ for (const category of new Set(['All',...content.documents.map(d=>d.category)]))
 records('All');
 const dates=$('#dates');
 const upcoming=content.events.filter(e=>Date.parse(e.date+':00+05:30')+3600000>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
+const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
 for (const item of upcoming) {
   const date=new Date(item.date+':00+05:30');
   const format=opts=>date.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
@@ -301,15 +309,41 @@ for (const item of upcoming) {
   const box=element('article');
   const copy=element('div');
   copy.append(element('span',(item.sample?'Sample event · ':'')+format({hour:'numeric',minute:'2-digit'})+' IST · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
-  box.append(day,copy);
-  if (!item.sample) {
-    const controls=element('div',null,'event-actions');
-    controls.append(action('Register interest',()=>ask('Event · '+item.title,'Please confirm whether I can join '+item.title+' on '+format({dateStyle:'medium'})+' in '+item.location+'.'),'btn'));
-    const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
-    const params=new URLSearchParams({action:'TEMPLATE',text:item.title,location:item.location,details:item.details,dates:fmt(date)+'/'+fmt(new Date(+date+3600000))});
-    const cal=linkTo('Save to Google Calendar','https://calendar.google.com/calendar/render?'+params);
-    cal.target='_blank';cal.rel='noopener noreferrer';controls.append(cal);box.append(controls);
-  } else box.append(element('span','Preview only','sample-note'));
+  box.id=item.id;
+  const url=location.origin+'/#'+item.id;
+  const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(item.location));
+  map.target='_blank';
+  map.rel='noopener noreferrer';
+  const links=element('div','','event-links');
+  const share=action('Share event',async()=>{
+    try{
+      if(navigator.share)await navigator.share({title:item.title,text:(item.sample?'Sample event · ':'')+item.title,url});
+      else {await navigator.clipboard.writeText(url);share.textContent='Link copied';}
+    }catch(e){if(e.name!=='AbortError')prompt('Copy this event link',url);}
+  },'text-link');
+  links.append(map,share);
+  if(item.album&&content.photos.some(a=>a[2]===item.album))links.append(action('View album',()=>{
+    gallery(item.album);location.hash='gallery';
+  },'text-link'));
+  const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
+  const start=fmt(date),end=fmt(new Date(+date+3600000));
+  const title=(item.sample?'Sample event · ':'')+item.title;
+  const params=new URLSearchParams({action:'TEMPLATE',text:title,location:item.location,details:item.details,dates:start+'/'+end});
+  const cal=linkTo('Google Calendar','https://calendar.google.com/calendar/render?'+params);
+  cal.target='_blank';cal.rel='noopener noreferrer';
+  const escapeICS=s=>s.replaceAll('\\','\\\\').replaceAll(';','\\;').replaceAll(',','\\,').replace(/\r?\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sanjeevini//Events//EN','BEGIN:VEVENT',
+    'UID:'+escapeICS(item.id)+'@'+location.hostname,'DTSTAMP:'+fmt(new Date()),'DTSTART:'+start,'DTEND:'+end,
+    'SUMMARY:'+escapeICS(title),'LOCATION:'+escapeICS(item.location),'URL:'+url,'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  const file=linkTo('Calendar file (.ics)','data:text/calendar;charset=utf-8,'+encodeURIComponent(ics));
+  file.download='sanjeevini.ics';
+  links.append(cal,file);
+  copy.append(links);
+  const controls=element('div',null,'event-actions');
+  controls.append(action(item.sample?'Volunteer for similar events':'Volunteer at this event',()=>memberUI.apply('Volunteer',item.sample?'Activities like '+item.title:(item.title+' · '+item.date+' · '+item.location).slice(0,320)),'btn'));
+  if(!item.sample)controls.append(action('Register interest',()=>ask('Event · '+item.title,'Please confirm whether I can join '+item.title+' on '+format({dateStyle:'medium'})+' in '+item.location+'.'),'text-link'));
+  else controls.append(element('span','Sample · No registration','sample-note'));
+  box.append(day,copy,controls);
   dates.append(box);
 }
 if(!upcoming.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
@@ -335,6 +369,17 @@ function showArticle(post) {
   $('#article-title').textContent = post.title;
   $('#post .eyebrow').textContent = (post.sample ? 'Sample · ' : '') + post.category;
   $('.prose').replaceChildren(...post.body.map(line => element('p', line)));
+  const album=$('#post-album');
+  album.replaceChildren();
+  if(post.album){
+    const photos=content.photos.filter(a=>a[2]===post.album);
+    if(photos.length)album.append(element('h3','Event photos · '+post.album));
+    for(const [id,caption] of photos){
+      const figure=element('figure');
+      figure.append(photo(id,caption),element('figcaption',caption));
+      album.append(figure);
+    }
+  }
   openDialog('post');
 }
 function filterPosts(filter) {
@@ -359,33 +404,43 @@ $('#expand').textContent='View all '+content.photos.length+' photos';
 for(const a of all('nav a, footer a[href^="#"]')) if ($(a.hash)?.hidden) a.hidden=true;
 
 // Photo archive with touch and keyboard controls
-let current = 0;
-function showPhoto(index) {
-  const total = content.photos.length;
-  current = (index + total) % total;
-  const [name, description] = content.photos[current];
-  $('#full').src = imageURL(name);
-  $('#full').alt = description;
-  $('#caption').textContent = description;
-  $('#count').textContent = (current + 1) + ' / ' + total;
+let current=0,visiblePhotos=[];
+function showPhoto(index){
+  const total=visiblePhotos.length;
+  current=(index+total)%total;
+  const [id,caption]=visiblePhotos[current];
+  $('#full').src=imageURL(id);
+  $('#full').alt=caption;
+  $('#caption').textContent=caption;
+  $('#count').textContent=(current+1)+' / '+total;
 }
-content.photos.forEach(([name, description], index) => {
-  const button = element('button');
-  button.hidden = index >= 4;
-  button.append(photo(name, description));
-  button.onclick = () => {
-    showPhoto(index);
-    openDialog('lightbox');
-  };
-  $('#photos').append(button);
-});
-$('#expand').onclick = event => {
-  const button = event.currentTarget;
-  const expanded = button.getAttribute('aria-expanded') !== 'true';
-  button.setAttribute('aria-expanded', String(expanded));
-  button.textContent = expanded ? 'Show fewer photos' : 'View all ' + content.photos.length + ' photos';
-  all('#photos button').slice(4).forEach(item => item.hidden = !expanded);
-};
+function gallery(album=''){
+  const filters=$('#album-filters'),box=$('#photos'),expand=$('#expand');
+  filters.replaceChildren();
+  box.replaceChildren();
+  const albums=[...new Set(content.photos.map(a=>a[2]).filter(Boolean))];
+  if(albums.length)for(const name of ['',...albums]){
+    const b=action(name||'All photos',()=>gallery(name));
+    b.setAttribute('aria-pressed',String(name===album));
+    filters.append(b);
+  }
+  visiblePhotos=content.photos.filter(a=>!album||a[2]===album);
+  function draw(expanded){
+    box.replaceChildren();
+    visiblePhotos.slice(0,expanded?visiblePhotos.length:4).forEach(([id,caption],i)=>{
+      const b=action('',()=>{showPhoto(i);openDialog('lightbox');});
+      b.append(photo(id,caption));
+      box.append(b);
+    });
+    expand.hidden=visiblePhotos.length<=4;
+    expand.textContent=expanded?'Show fewer photos':'View all '+visiblePhotos.length+' photos';
+    expand.setAttribute('aria-expanded',String(expanded));
+    expand.onclick=()=>draw(!expanded);
+  }
+  draw(false);
+}
+gallery();
+if(upcoming.some(e=>'#'+e.id===location.hash))document.getElementById(location.hash.slice(1)).scrollIntoView();
 all('[data-photo]').forEach(button => button.onclick = () => showPhoto(current + Number(button.dataset.photo)));
 $('#lightbox').onkeydown = event => {
   if (event.key === 'ArrowRight') showPhoto(current + 1);

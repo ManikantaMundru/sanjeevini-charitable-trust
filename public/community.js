@@ -1,0 +1,231 @@
+'use strict';
+// Public text and administrator-authored fields are always inserted as text.
+function printRecord(entry){
+  document.getElementById('issued')?.remove();
+  const sheet=document.createElement('article');
+  sheet.id='issued';
+  const logo=new Image();
+  logo.src='/tree.svg';
+  sheet.append(logo);
+  for(const [tag,text] of [['h2','Sanjeevini Charitable Trust'],['h1',entry.document],['h2',entry.name],['p',entry.topic],['p',entry.reply],['small','Issued '+new Date(entry.updated).toLocaleDateString('en-IN')+' · Reference '+entry.id.slice(0,8)]]){
+    const part=document.createElement(tag);
+    part.textContent=text;
+    sheet.append(part);
+  }
+  document.body.append(sheet);
+  const dialog=document.querySelector('dialog[open]');
+  dialog?.close();
+  window.print();
+  sheet.remove();
+  dialog?.showModal();
+}
+function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}){
+  const el=id=>document.getElementById(id);
+  const dashboard=el('dashboard');
+  let auth,sdk,member={},authError='';
+  const needs=['Medical assistance','Educational sponsorship','Financial assistance','Emergency relief','Food and essential supplies','Disability support'];
+  const topics={
+    Assistance:needs,
+    Celebration:['Birthday meal','Anniversary school supplies','Memorial medical camp','Other special occasion'],
+    Internship:['Education','Healthcare outreach','Community meals','Event coordination','Photography and writing'],
+    Volunteer:['General volunteering',...content.programmes.map(p=>p.title)],
+    'Participation certificate':['Event participation','Volunteer service','Internship'],
+    'Appreciation letter':['Volunteering','Internship','Community partnership']
+  };
+  async function api(path,method='GET',body){
+    if(preview&&method!=='GET')throw Error('Preview only. Changes and submissions are disabled.');
+    const headers={'X-Trust-Request':'1','Content-Type':'application/json'};
+    if(auth?.currentUser)headers['X-Member-Token']=await auth.currentUser.getIdToken();
+    const res=await fetch('/api/'+path,{method,headers,cache:'no-store',body:JSON.stringify(body)});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.error||'Please retry.');
+    return data;
+  }
+  function apply(kind,selected){
+    const form=el('request-form'),f=form.elements;
+    form.reset();
+    form.hidden=false;
+    form.querySelector('button').disabled=false;
+    f.name.value=member.profile?.name||member.identity?.name||'';
+    f.email.value=member.identity?.email||'';
+    f.email.readOnly=!!member.identity;
+    el('apply-title').textContent=kind==='Celebration'?'Celebrate by Giving':kind==='Assistance'?'Request support':kind;
+    el('apply-intro').textContent=kind==='Celebration'?'Tell us your plans. We’ll confirm the activity before you pay and provide an impact report afterwards.':
+      kind==='Assistance'?'Share only an outline and your city. Leave out diagnoses, ID numbers, bank details and personal records. We’ll contact you for the next step.':
+      'We’ll check the details and follow up by email. Signed-in members can also track requests in their dashboard.';
+    el('topic-caption').textContent=kind==='Assistance'?'Type of support':kind==='Celebration'?'Activity':'Area of interest';
+    el('note-caption').textContent=kind==='Assistance'?'City and a short summary':kind==='Celebration'?'Location, occasion and preferences':
+      ['Volunteer','Internship'].includes(kind)?'Availability, location and interests':'Activity, date and your role';
+    el('occasion-date').hidden=kind!=='Celebration';
+    f.date.required=kind==='Celebration';
+    const options=[...new Set([selected,...topics[kind]].filter(Boolean))];
+    f.topic.replaceChildren(...options.map(t=>new Option(t,t)));
+    const status=el('apply-now').querySelector('[role=status]');
+    status.textContent='';
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const data=Object.fromEntries(new FormData(form));
+      data.kind=kind;
+      if(data.date)data.topic+=' · '+data.date;
+      const button=form.querySelector('button');
+      button.disabled=true;
+      status.textContent='Sending…';
+      try{
+        const result=await api('requests','POST',data);
+        form.hidden=true;
+        status.textContent='Request received · '+result.reference+'. '+(result.tracked?'Follow progress in your dashboard.':'The trust can follow up by email.');
+      }catch(e){status.textContent=e.message;}
+      finally{button.disabled=false;}
+    };
+    openDialog('apply-now');
+  }
+  document.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>apply(b.dataset.request));
+  for(const need of needs)el('needs').append(action(need,()=>apply('Assistance',need)));
+  el('volunteer-list').hidden=!content.volunteers?.length;
+  for(const entry of content.volunteers||[]){
+    const card=element('article');
+    card.append(element('span',(entry.sample?'Sample · ':'')+entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
+    el('volunteer-cards').append(card);
+  }
+  const pay=content.giving?.[0];
+  if(pay?.qr||pay?.account){
+    const label=element('label','Donation amount in rupees');
+    const amount=element('input');
+    Object.assign(amount,{type:'number',min:1,step:1,placeholder:'Enter amount'});
+    const details=element('div');
+    label.append(amount);
+    el('other-payments').append(element('h3','UPI or bank transfer'),label,details);
+    amount.oninput=()=>{
+      details.replaceChildren();
+      if(!amount.value||!amount.checkValidity())return;
+      if(preview){details.textContent='Transfers are disabled during preview.';return;}
+      if(amount.valueAsNumber<100000&&pay.qr){
+        const img=new Image();
+        img.alt='Trust UPI QR code';
+        img.src=pay.qr;
+        details.append(element('p','Scan in your UPI app. Check the recipient and enter ₹'+amount.value+' before approving.'),img);
+      }else if(amount.valueAsNumber>=100000&&pay.account){
+        for(const line of [pay.holder,pay.bank,'Account number '+pay.account,'IFSC '+pay.ifsc])details.append(element('div',line));
+      }else details.textContent='Please contact the trust for this transfer method.';
+    };
+  }
+  function login(){
+    dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests, receive reports and manage your profile. You can browse and donate without signing in.'));
+    const status=element('p',authError,'note');
+    if(auth){
+      const google=action('Continue with Google',async()=>{
+        try{await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());await refresh();}
+        catch{status.textContent='Google sign-in did not finish. Please retry.';}
+      },'btn');
+      const email=element('input');
+      Object.assign(email,{type:'email',required:true,placeholder:'you@example.com',autocomplete:'email'});
+      const label=element('label','Email address');
+      label.append(email);
+      const form=element('form');
+      form.append(label,element('button','Send a sign-in link','btn outline'));
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        try{
+          await sdk.sendSignInLinkToEmail(auth,email.value,{url:location.origin+'/?account=1',handleCodeInApp:true});
+          localStorage.setItem('trust-sign-in',email.value);
+          status.textContent='Check your email for a sign-in link.';
+        }catch{status.textContent='Could not send a sign-in link. Please try again.';}
+      };
+      dashboard.append(google,form);
+    }
+    const native=linkTo('Continue with ChatGPT','/signin-with-chatgpt?return_to=%2F%3Faccount%3D1','btn outline');
+    native.target='_top';
+    dashboard.append(native,status);
+  }
+  async function refresh(){
+    try{member=await api('member');}
+    catch(e){dashboard.textContent=e.message;return;}
+    el('account-button').textContent=member.identity?'My dashboard':'Sign in';
+    if(!member.identity)return login();
+    const {identity,profile,requests}=member;
+    dashboard.replaceChildren(element('div',identity.role+' · '+identity.email,'eyebrow'),element('h2','My dashboard'));
+    if(identity.role==='Owner')dashboard.append(linkTo('Open trust office','/admin'));
+    const form=element('form'),box=element('details'),status=element('p','','note');
+    box.append(element('summary','Profile and notifications'));
+    for(const [key,title,max] of [['name','Full name',80],['city','City',90],['phone','Phone',25],['events','Upcoming events',0],['updates','Request updates',0]]){
+      const field=element('input'),label=element('label',title);
+      field.name=key;
+      if(max){
+        field.value=profile?.[key]||(key==='name'?identity.name:'');
+        field.required=key==='name';
+        field.maxLength=max;
+        label.append(field);
+      }else{
+        if(key==='events')form.append(element('h3','Dashboard alerts'));
+        field.type='checkbox';
+        field.checked=!!(profile?.[key]??true);
+        label.className='tick';
+        label.prepend(field);
+      }
+      form.append(label);
+    }
+    form.append(element('button','Save profile','btn'),status);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      try{
+        await api('member','PUT',Object.fromEntries(new FormData(form)));
+        await refresh();
+        dashboard.querySelector('details').open=true;
+        dashboard.querySelector('form .note').textContent='Preferences saved.';
+      }catch(e){status.textContent=e.message;}
+    };
+    box.append(form);
+    dashboard.append(box);
+    if(profile?.events??true)for(const e of upcoming.filter(x=>!x.sample).slice(0,2)){
+      const a=linkTo('Coming up · '+e.title,'#'+e.id);
+      a.onclick=()=>el('account').close();
+      dashboard.append(a);
+    }
+    if(profile?.updates??true){
+      const answered=requests.filter(x=>x.reply||x.status!=='Received').length;
+      if(answered)dashboard.append(element('p','Updates on '+answered+' of your requests.','note'));
+    }
+    dashboard.append(element('h3','My requests'));
+    if(!requests.length)dashboard.append(element('p','Requests made while signed in will appear here.'));
+    for(const item of requests){
+      const card=element('article');
+      card.append(element('strong',item.kind+' · '+item.status),element('div',item.topic),element('small','Reference '+item.id.slice(0,8)));
+      if(item.reply)card.append(element('p',item.reply));
+      if(item.document)card.append(action('Print or save PDF · '+item.document,()=>printRecord(item),'text-link'));
+      dashboard.append(card);
+    }
+    const logout=async()=>{
+      if(identity.external){await sdk.signOut(auth);location.replace('/');}
+      else window.open('/signout-with-chatgpt?return_to=%2F','_top');
+    };
+    const message=element('p','','note');
+    dashboard.append(action('Sign out',logout,'text-link'),action('Delete site account',async()=>{
+      if(prompt('This removes your site profile and linked requests, including issued documents. Guest enquiries are separate. Type DELETE to confirm.')!=='DELETE')return;
+      try{await api('member','DELETE',{confirm:'DELETE'});await logout();}
+      catch(e){message.textContent=e.message;}
+    },'danger'),message);
+  }
+  async function setup(){
+    try{
+      const {firebase}=await api('config');
+      if(firebase&&!preview){
+        const root='https://www.gstatic.com/firebasejs/11.10.0/';
+        const {initializeApp}=await import(root+'firebase-app.js');
+        sdk=await import(root+'firebase-auth.js');
+        auth=sdk.getAuth(initializeApp(firebase));
+        await auth.authStateReady();
+        if(sdk.isSignInWithEmailLink(auth,location.href)){
+          const email=localStorage.getItem('trust-sign-in')||prompt('Confirm your email address');
+          if(email)await sdk.signInWithEmailLink(auth,email,location.href);
+          localStorage.removeItem('trust-sign-in');
+          history.replaceState(null,'','/?account=1');
+        }
+      }
+    }catch{authError='Additional sign-in methods are unavailable. Please retry later.';}
+    await refresh();
+    if(new URLSearchParams(location.search).has('account'))openDialog('account');
+  }
+  el('account-button').onclick=()=>{openDialog('account');refresh();};
+  setup();
+  return {apply,api};
+}

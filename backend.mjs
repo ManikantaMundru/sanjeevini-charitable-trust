@@ -1,3 +1,4 @@
+import { community, throttle } from './community.mjs';
 // The hosting gateway supplies the identity. Never trust identity from the browser body.
 export function isEditor(user, env) {
   return Boolean(user?.userId && user.email && env.TRUST_EDITOR_EMAIL &&
@@ -17,6 +18,7 @@ function valid(data) {
     data[k].length <= max && data[k].every(item => item && check(item));
   const pair = a => Array.isArray(a) && a.length === 2;
   const sample = a => typeof a.sample === 'boolean';
+  const photo = a => Array.isArray(a) && image(a[0]) && clean(a[1],200) && (a.length===2 || (a.length===3 && clean(a[2],100,0)));
   return data && list('profile', a => ['welcome','heading','emphasis','intro','about','contact','appeal'].every(k=>clean(a[k],900)) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email) && /^[+0-9 ()-]{8,25}$/.test(a.phone),1,1)
     && list('trustees', a=>image(a.image)&&clean(a.name)&&clean(a.role)&&/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(a.email),1,30)
@@ -25,7 +27,12 @@ function valid(data) {
     list('statistics', a => pair(a) && clean(a[0],15) && clean(a[1],40),1,6) &&
     list('locations', a => clean(a.title) && clean(a.text,900) && clean(a.city,50) && sample(a) && [a.x,a.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100),1,80) &&
     list('stories', a => image(a.image) && clean(a.title,50) && clean(a.emphasis,50) && clean(a.description,320),1,12) &&
-    list('photos', a => pair(a) && image(a[0]) && clean(a[1],200),0,500) &&
+    list('photos',photo,0,500) &&
+    (!data.pending || list('pending',photo,0,500)) &&
+    (!data.volunteers || list('volunteers',a=>sample(a)&&clean(a.name,80)&&clean(a.role,90)&&clean(a.bio,420))) &&
+    (!data.giving || list('giving',a=>(!a.qr||uploadName.test(a.qr)&&!a.qr.endsWith('.pdf')) &&
+      ['bank','holder','account','ifsc'].every(k=>clean(a[k],120,0)) &&
+      ((!a.bank&&!a.holder&&!a.account&&!a.ifsc) || (a.bank&&a.holder&&/^[0-9]{6,24}$/.test(a.account)&&/^[A-Z]{4}0[A-Z0-9]{6}$/.test(a.ifsc))),1,1)) &&
     list('documents', a => clean(a.title) && clean(a.description,360) &&
       ['Registration','Reports','Policies'].includes(a.category) &&
       (a.file === '' || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
@@ -41,7 +48,7 @@ async function current(bucket, key=publishedKey) {
   return entry ? { revision:entry.etag, data:await entry.json() } : defaults;
 }
 function linked(data, path) {
-  return !!data && (data.trustees.some(t=>t.image === path) || data.documents.some(d=>d.file === path) ||
+  return !!data && (data.trustees.some(t=>t.image === path) || data.giving?.[0]?.qr===path || data.documents.some(d=>d.file === path) ||
     data.stories.some(p=>p.image === path) || data.posts.some(p=>p.image === path) || data.photos.some(p=>p[0] === path));
 }
 async function upload(request, bucket) {
@@ -80,8 +87,9 @@ export async function handle(request, env, user) {
   if (method !== 'GET' && (request.headers.get('x-trust-request') !== '1' ||
       (request.headers.has('origin') && request.headers.get('origin') !== url.origin))) return problem('Reload the site and try again.',403);
   try {
+    if (/^\/api\/(member|requests|config|office)(\/|$)/.test(path))return await community(request,env,user,editor);
     if (path === '/api/content' && method === 'GET') return json(await current(bucket));
-    if (path === '/api/enquiries' && method === 'POST') return await submit(request,bucket);
+    if (path === '/api/enquiries' && method === 'POST') return await throttle(request,env.DB)?await submit(request,bucket):problem('Please try again later.',429);
     if (uploadName.test(path) && method === 'GET') {
       if (!editor && !linked((await current(bucket)).data,path)) return problem('File not available.',404);
       const file = await bucket.get('media/'+path.split('/').pop());
@@ -101,6 +109,11 @@ export async function handle(request, env, user) {
       if (!clean(revision) || (path==='/api/draft' && !clean(base)) || !valid(data)) return problem('Some fields are empty or too long. Check the edited entries.');
       const onlyIf = revision === 'initial' ? {etagDoesNotMatch:'*'} : {etagMatches:revision};
       const draft = path === '/api/draft';
+      if(!draft){
+        const awaiting = new Set((data.pending||[]).map(row=>row[0]));
+        if([...awaiting].some(file=>linked(data,file)))return problem('Approve pending photos before using them.');
+        delete data.pending;
+      }
       const changed = await bucket.put(draft ? 'site/draft.json' : publishedKey,
         JSON.stringify(draft ? {data,base} : data),{onlyIf});
       if (!changed) return problem('Another session updated the site. Reload and reapply your changes.',409);

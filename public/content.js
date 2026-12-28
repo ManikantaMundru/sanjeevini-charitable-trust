@@ -1,6 +1,12 @@
 // Keep public editorial content separate from the display logic.
 // Article and event examples must be reviewed by the trust before public launch.
 const content = {
+  giving: [{qr:'',bank:'',holder:'',account:'',ifsc:''}],
+  volunteers: [
+    {name:'Ananya Rao',role:'Reading mentor · Mysuru',bio:'On Saturdays, Ananya helps children make bilingual storybooks from folded sheets of paper.',sample:true},
+    {name:'Kiran Shetty',role:'Community kitchen · Bengaluru',bio:'Kiran works with the kitchen team to plan portions and organise the lunch queue.',sample:true},
+    {name:'Nisha Thomas',role:'Camp volunteer · Bengaluru',bio:'Nisha welcomes families at the registration desk and helps older visitors find their way around.',sample:true}
+  ],
   profile: [{
     welcome:'Bengaluru, Karnataka · Since 1998',
     heading:'In Bengaluru,', emphasis:'since 1998.',
@@ -57,9 +63,9 @@ const content = {
     {name: 'Arun Patel', role: 'Volunteer coordinator', quote: 'The way they mobilize community resources and engage people in meaningful activities is commendable.', source:'Previous trust website'}
   ],
   events: [
-    {title:'Sunday breakfast service',location:'Jayanagar, Bengaluru',date:'2027-01-17T08:00',details:'Help set tables, serve breakfast and pack food for neighbours who cannot attend. Please arrive fifteen minutes early for a briefing.',sample:true},
-    {title:'Read together',location:'Kuvempunagar, Mysuru',date:'2027-02-06T10:30',details:'Bring a favourite Kannada or English storybook for a morning of reading in small groups, followed by a bookmark-making workshop.',sample:true},
-    {title:'Community health camp',location:'Vidyanagar, Hubballi',date:'2027-03-14T09:00',details:'Volunteers can help families find the right desk, manage the queue and distribute drinking water.',sample:true}
+    {id:'sunday-breakfast',album:'Community meals',title:'Sunday breakfast service',location:'Jayanagar, Bengaluru',date:'2027-01-17T08:00',details:'Help set tables, serve breakfast and pack food for neighbours who cannot attend. Please arrive fifteen minutes early for a briefing.',sample:true},
+    {id:'read-together',album:'Reading circle',title:'Read together',location:'Kuvempunagar, Mysuru',date:'2027-02-06T10:30',details:'Bring a favourite Kannada or English storybook for a morning of reading in small groups, followed by a bookmark-making workshop.',sample:true},
+    {id:'community-health',title:'Community health camp',location:'Vidyanagar, Hubballi',date:'2027-03-14T09:00',details:'Volunteers can help families find the right desk, manage the queue and distribute drinking water.',sample:true}
   ],
   statisticsNote: 'Historical figures from the trust’s previous website. The reporting period was not specified.',
   stories: [
@@ -102,7 +108,7 @@ const content = {
     {
       category: 'Event highlights',
       sample: true,
-      image: 'meals',
+      image: 'meals', album:'Community meals',
       title: 'A meal served on banana leaves',
       intro: 'Behind a shared lunch is a team that starts work long before the first plate is filled.',
       body: [
@@ -114,7 +120,7 @@ const content = {
     {
       category: 'Blog',
       sample: true,
-      image: 'learning',
+      image: 'learning', album:'Reading circle',
       title: 'What can you teach with one slate?',
       intro: 'Three simple ways to make a reading session feel like a game.',
       body: [
@@ -137,13 +143,13 @@ const content = {
     }
   ],
   photos: [
-    ['children', 'Children and volunteers together'],
-    ['meals', 'Sharing a meal on banana leaves'],
-    ['learning', 'A writing lesson on a slate'],
-    ['gathering', 'A gathering around a flower rangoli'],
-    ['distribution', 'Volunteers unloading supplies'],
-    ['circle', 'An evening gathering by lamplight'],
-    ['hall', 'A community event for children'],
-    ['meeting', 'A meeting with community representatives']
+    ['children', 'Children and volunteers together', 'Community meals'],
+    ['meals', 'Sharing a meal on banana leaves', 'Community meals'],
+    ['learning', 'A writing lesson on a slate', 'Reading circle'],
+    ['gathering', 'A gathering around a flower rangoli', 'Community meals'],
+    ['distribution', 'Volunteers unloading supplies', 'Supplies drive'],
+    ['circle', 'An evening gathering by lamplight', 'Community meals'],
+    ['hall', 'A community event for children', 'Reading circle'],
+    ['meeting', 'A meeting with community representatives', 'Supplies drive']
   ]
 };

@@ -86,3 +86,13 @@ p{font-size:1rem}
   .toolbar .actions .btn{min-height:40px;padding:.6rem .65rem}
   #body .row .actions{flex-shrink:1;gap:.5rem;justify-content:flex-start}
 }
+.application{background:white;border:1px solid var(--line);margin:.8rem 0;padding:1.4rem;border-radius:14px;overflow-wrap:anywhere}
+.application summary{cursor:pointer;font-weight:700}
+.application small{display:block;margin:.8rem 0}
+.application h3{font-size:1.5rem}
+.application p{white-space:pre-wrap;margin:.75rem 0}
+.application form{margin:1.4rem 0 0}
+.application .actions{font-weight:700}
+.tip input{margin:.7rem 0}
+#sections{padding-bottom:.8rem}
+@media(max-width:950px){#sections{padding-bottom:0}}

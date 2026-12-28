@@ -36,6 +36,15 @@ async function api(path,method='GET',value) {
 }
 const sample=['sample','Mark as a sample until verified','checkbox'];
 const schemas={
+  giving:['Donation methods','Add a verified QR for gifts below ₹1,00,000. Bank transfers start at ₹1,00,000. Leave all four bank fields empty to disable transfers. Check every detail before publishing.',[
+    ['qr','UPI QR code','qr'],['holder','Beneficiary name','optional',120],['bank','Bank and branch','optional',120],['account','Account number','optional',24],['ifsc','IFSC','optional',11]
+  ],1,1],
+  volunteers:['Volunteer profiles','Publish a volunteer profile only with permission.',[
+    ['name','Name','text',80],['role','Role and city','text',90],['bio','Volunteer story','area',420],sample
+  ]],
+  pending:['Review photos','These photos remain private until approved and published. Remove to reject, or edit the caption and album first.',[
+    [1,'Caption','area',200],[2,'Event album','album',100]
+  ],0,500],
   profile:['Trust details','Update the introduction, contact details and donation appeal. The payment destination is fixed in the code.',[
     ['welcome','Welcome line','text',900],['heading','About heading','text',900],['emphasis','About emphasis','text',900],
     ['intro','Introduction','area',900],['about','About the trust','area',900],
@@ -56,14 +65,14 @@ const schemas={
     [0,'Number or value','text',15],[1,'Label','text',40]
   ],1,6],
   events:['Events','Upcoming activities are sorted by date. Verified events include an enquiry form and a one-hour calendar reminder.',[
-    ['title','Event title'],['date','Start date and time in India','datetime-local'],['location','Venue and city'],['details','What to expect','area',700],sample
+    ['title','Event title'],['date','Start date and time in India','datetime-local'],['location','Venue and city'],['details','What to expect','area',700],['album','Event album','album',100],sample
   ]],
   posts:['Articles & highlights','Use a blank line between paragraphs. The first article appears first on the website.',[
     ['title','Headline'],['category','Section',['Blog','Event highlights']],['image','Cover photo','image'],
-    ['intro','Summary','area',400],['body','Article','paragraphs',60000],sample
+    ['intro','Summary','area',400],['body','Article','paragraphs',60000],['album','Event album','album',100],sample
   ]],
-  photos:['Photo gallery','The first four photos appear on the homepage. Only use photos you have permission to share.',[
-    [0,'Photo','image'],[1,'Caption and image description','area',200]
+  photos:['Photo gallery','The first four approved photos appear on the homepage. Only use photos you have permission to share.',[
+    [0,'Photo','image'],[1,'Caption and image description','area',200],[2,'Event album','album',100]
   ],0,500],
   quotes:['Testimonials','Use approved quotes and include where they came from.',[
     ['name','Display name'],['role','Role'],['source','Source'],['quote','Quote','area',600]
@@ -76,7 +85,7 @@ const schemas={
     ['description','Description','area',360],['file','Document','pdf']
   ]]
 };
-const examples=['locations','events','posts'];
+const examples=['locations','events','posts','volunteers'];
 let data,live,revision,draftRevision,saved,conflict,busy=false,section='overview',query='';
 const historyStack=[];
 const dirty=()=>data && saved!==JSON.stringify(data);
@@ -88,7 +97,7 @@ function toolbar() {
     JSON.stringify(live)===saved?'Up to date':'Draft saved';
   $('storage').textContent='Private site · Owner access';
   $('undo').disabled=busy||!historyStack.length;
-  $('publish').disabled=busy||!data||JSON.stringify(data)===JSON.stringify(live);
+  $('publish').disabled=busy||!data||JSON.stringify({...data,pending:[]})===JSON.stringify(live);
   $('preview').href=draftRevision==='initial'&&!dirty()?'/':'/?preview=1';
   $('preview').textContent=conflict?'Preview older draft':'Preview';
   $('save').disabled=busy||!data||(!changed&&!conflict&&draftRevision!=='initial');
@@ -114,12 +123,12 @@ function navigation() {
   const previous=nav.scrollLeft;
   nav.replaceChildren();
   for(const [title,keys] of Object.entries({
-    Office:['overview','inbox'],Website:['profile','stories','programmes','locations','statistics'],
-    Community:['events','posts','photos','quotes'],Trust:['trustees','documents']
+    Office:['overview','requests','inbox'],Website:['profile','stories','programmes','locations','statistics'],
+    Community:['events','posts','photos','pending','volunteers','quotes'],Trust:['trustees','documents','giving']
   })) {
     nav.append(node('h3',title));
     for(const k of keys){
-      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':'Enquiries'),()=>go(k));
+      const b=button(schemas[k]?.[0] || (k==='overview'?'Overview':k==='requests'?'Applications':'Enquiries'),()=>go(k));
       b.setAttribute('aria-current',String(section===k));
       if(data[k]) b.append(node('small',data[k].length));
       nav.append(b);
@@ -148,7 +157,7 @@ function overview(body) {
       for(const key of examples)data[key]=data[key].filter(x=>!x.sample);
     });
   }));
-  actions.append(button('Review documents',()=>go('documents')),button('Open enquiries',()=>go('inbox')));
+  actions.append(button('View applications',()=>go('requests')),button('Review photos ('+data.pending.length+')',()=>go('pending')),button('Review documents',()=>go('documents')),button('Open enquiries',()=>go('inbox')));
   tip.append(actions);
   const tools=node('div','','row');
   tools.append(button('Export content as JSON',()=>{
@@ -177,10 +186,12 @@ function render() {
     body.append(banner);
   }
   if(section==='overview') return overview(body);
+  if(section==='requests')return applications(body);
   if(section==='inbox')return inbox(body);
   const [title,description,,min=0,max=100]=schemas[section];
   body.append(node('h2',title),node('p',description));
   const items=data[section];
+  if(section==='photos'||section==='pending')uploadPanel(body);
   if(section==='statistics') {
     const note=node('div','','row');
     note.append(node('p',data.statisticsNote),button('Edit source',()=>edit('note')));
@@ -194,7 +205,7 @@ function render() {
   search.value=query;
   search.oninput=()=>{query=search.value;rows();};
   if(max>1)bar.append(search);
-  if(max>min){
+  if(max>min&&!['photos','pending'].includes(section)){
     const add=button(section==='locations'?'Add location':'Add new',()=>edit(-1),'btn');
     add.disabled=items.length>=max;
     bar.append(add);
@@ -206,17 +217,34 @@ function render() {
     items.forEach((item,i)=>{
       if(!JSON.stringify(item).toLowerCase().includes(query.trim().toLowerCase()))return;
       const row=node('div','','row');
-      const image=section==='photos'?item[0]:item.image;
-      if(image)row.append(picture(image));
+      const image=['photos','pending'].includes(section)?item[0]:item.image||item.qr;
+      if(image){
+        const thumb=picture(image);
+        thumb.loading='lazy';
+        const full=link('',thumb.src);
+        full.target='_blank';
+        full.rel='noopener';
+        full.setAttribute('aria-label','View full image');
+        full.append(thumb);
+        row.append(full);
+      }
       const copy=node('div','','description');
-      const label=item.city||item.title||item.name||item.welcome||item[1];
+      const label=item.city||item.title||item.name||item.welcome||item[1]||'UPI and bank transfer';
       const detail={locations:item.title,statistics:item[0],events:item.date?.replace('T',' ')+' IST · '+item.location,
-        documents:item.category+(item.file?' · PDF':' · By request'),photos:'Photo '+(i+1),
+        documents:item.category+(item.file?' · PDF':' · By request'),photos:item[2]||'No album',pending:item[2]||'Awaiting approval',giving:(item.qr?'QR attached':'No QR')+' · '+(item.bank||'Bank transfer off'),volunteers:item.role,
         stories:item.emphasis,profile:item.email,quotes:item.quote,trustees:item.role,posts:item.category,programmes:item.text}[section];
       copy.append(node('strong',label),node('small',(item.sample?'Sample · ':'')+detail));
       if(item.file)copy.append(link('Check PDF',item.file));
       const controls=node('div','','actions');
       controls.append(button('Edit',()=>edit(i)));
+      if(section==='pending')controls.append(button('Approve',()=>{
+        if(data.photos.length>=500)return status('Gallery full.');
+        change(()=>data.photos.push(...items.splice(i,1)));
+      }));
+      if(section==='photos')controls.append(button('Unapprove',()=>{
+        if(data.pending.length>=500)return status('Review queue full.');
+        change(()=>data.pending.push(...items.splice(i,1)));
+      }));
       if(!query && !['events','programmes'].includes(section))for(const step of [-1,1]){
         const j=i+step;
         if(items[j]) controls.append(button(step<0?'Move up':'Move down',()=>change(()=>[items[i],items[j]]=[items[j],items[i]])));
@@ -268,12 +296,12 @@ function mapControl(item,reads) {
   $('inputs').append(node('strong','Tap the map to place the pin'),map,coords);
 }
 function mediaControl(item,key,type,caption,uploads) {
-  const isPhoto=type==='image';
+  const isPhoto=type==='image',qr=type==='qr';
   let selected=item[key]||'';
   const wrapper=node('div');
   const file=node('input');
   file.type='file';
-  file.accept=isPhoto?'image/jpeg,image/png,image/webp':'application/pdf';
+  file.accept=isPhoto||qr?'image/jpeg,image/png,image/webp':'application/pdf';
   if(isPhoto) {
     const select=node('select');
     const label=node('label',caption);
@@ -311,18 +339,20 @@ function mediaControl(item,key,type,caption,uploads) {
     const remove=node('input');
     remove.type='checkbox';
     remove.onchange=()=>selected=remove.checked?'':item[key];
-    box.append(remove,'Remove current PDF and accept requests');
+    if(qr){const img=picture(selected);img.className='thumb';wrapper.append(img);}
+    box.append(remove,qr?'Remove UPI QR code':'Remove current PDF and accept requests');
     wrapper.append(box);
   }
-  const label=node('label',isPhoto?'Upload JPEG, PNG or WebP':'Upload PDF (optional)');
+  const label=node('label',qr?'Upload verified QR image (optional)':isPhoto?'Upload JPEG, PNG or WebP':'Upload PDF (optional)');
   label.append(file,node('small','Maximum 10 MB. Uploading a file replaces your selection.'));
   wrapper.append(label);
   $('inputs').append(wrapper);
   uploads.push(async()=>{
     const upload=file.files[0];
     if(upload && upload.size>10485760)throw Error('Choose a file under 10 MB.');
+    if(upload&&qr&&!['image/png','image/jpeg','image/webp'].includes(upload.type))throw Error('Choose a QR image.');
     if(isPhoto&&!selected&&!upload)throw Error('Choose a photo or upload one.');
-    item[key]=upload?(await api('upload','POST',upload)).path:selected;
+    item[key]=upload?(await api('upload','POST',isPhoto?await webp(upload):upload)).path:selected;
   });
 }
 function edit(index) {
@@ -336,18 +366,27 @@ function edit(index) {
   $('title').textContent=note?'Impact source':(fresh?'Add · ':'Edit · ')+schemas[section][0];
   for(const [key,caption,type='text',max=150] of schema){
     if(type==='map'){ mapControl(item,reads);continue; }
-    if(type==='image'||type==='pdf'){mediaControl(item,key,type,caption,uploads);continue;}
+    if(['image','pdf','qr'].includes(type)){mediaControl(item,key,type,caption,uploads);continue;}
     const label=node('label',caption);
     const options=Array.isArray(type);
     const area=['area','paragraphs'].includes(type);
     const field=node(options?'select':area?'textarea':'input');
+    const optional=['optional','album'].includes(type);
+    if(type==='album'){
+      const choices=node('datalist');
+      choices.id='album-names';
+      for(const name of new Set([...data.photos,...data.pending].map(a=>a[2]).concat([...data.events,...data.posts].map(a=>a.album)).filter(Boolean)))choices.append(new Option(name,name));
+      label.append(choices);
+      field.setAttribute('list',choices.id);
+      field.placeholder='Choose or type a new album';
+    }
     if(options)for(const option of type)field.add(new Option(option,option));
-    else if(!area) field.type=type;
+    else if(!area) field.type=optional?'text':type;
     if(type==='checkbox'){
       field.checked=item[key]??true;
       label.prepend(field);
     }else{
-      field.required=true;
+      field.required=!optional;
       field.maxLength=max;
       if(type==='tel')field.pattern='\\+?[0-9 \\(\\)\\-]{8,24}';
       if(type==='paragraphs')field.rows=10;
@@ -356,7 +395,7 @@ function edit(index) {
     }
     reads.push(()=>{
       const value=field.value.trim();
-      if(type!=='checkbox'&&!value)throw Error('Complete the field “'+caption+'”.');
+      if(!optional&&type!=='checkbox'&&!value)throw Error('Complete the field “'+caption+'”.');
       item[key]=type==='paragraphs'?value.split(/\n\s*\n/).map(s=>s.trim()):type==='checkbox'?field.checked:value;
       if(type==='paragraphs'&&item[key].some(p=>p.length>6000))throw Error('Split paragraphs longer than 6,000 characters.');
     });
@@ -370,6 +409,11 @@ function edit(index) {
     $('validation').textContent='Applying…';
     try{
       reads.forEach(read=>read());
+      if(section==='events'&&!item.id)item.id='event-'+crypto.randomUUID();
+      if(section==='giving'){
+        item.ifsc=item.ifsc.toUpperCase();
+        if((item.bank||item.account||item.holder||item.ifsc)&&(!item.bank||!item.holder||!/^\d{6,24}$/.test(item.account)||!(/^[A-Z]{4}0[A-Z0-9]{6}$/).test(item.ifsc)))throw Error('Complete all bank fields with a valid IFSC and account number, or clear all four.');
+      }
       for(const upload of uploads)await upload();
       query='';
       change(()=>{
@@ -451,7 +495,7 @@ async function persist(publish=false){
     await saveDraft();
     if(publish){
       const next=await api('content','PUT',{revision,data});
-      live=structuredClone(data);
+      live=structuredClone(data);live.pending=[];
       revision=next.revision;
       await saveDraft().catch(()=>{status('Published. Please reload before editing again to refresh your draft.');});
     }
@@ -488,7 +532,9 @@ async function init(){
     const [site,draft]=await Promise.all([api('content'),api('draft')]);
     revision=site.revision;
     draftRevision=draft.revision;
-    live=site.data||content;
+    const upgrade=d=>({giving:content.giving,volunteers:site.data?[]:content.volunteers,pending:[],...d});
+    live=upgrade(site.data||content);
+    if(draft.data)draft.data.data=upgrade(draft.data.data);
     const previous=draft.data;
     if(previous&&previous.base!==revision&&JSON.stringify(previous.data)!==JSON.stringify(live))conflict=previous.data;
     data=structuredClone(previous&&!conflict?previous.data:live);
