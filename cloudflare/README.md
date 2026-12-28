@@ -1,0 +1,45 @@
+# Private Cloudflare staging
+
+Use this folder from the trust's own Cloudflare account. It is a separate Worker for testing, without production routes. It shares the repository's HTML, public assets, backend and SQL migrations. Its authentication is independent of the hosted Sites gateway. It does not copy existing records, contacts or uploaded objects.
+
+## Prepare
+
+Use Node 22.13+ and run commands from this directory. Keep test data fictional.
+
+1. Sign in to the new trust account. Verify the account ID in the dashboard and with `npx wrangler whoami` after installing dependencies and signing in via `npx wrangler login`. Set `CLOUDFLARE_ACCOUNT_ID` in the environment to the trust's account ID before creating resources. Stop if it does not match.
+2. Create a new D1 database called `sanjeevini-staging` and set the environment variable `STAGING_D1_ID` to its UUID. Create a private R2 bucket called `sanjeevini-staging-media` after reviewing any activation or billing prompts. Do not enable public bucket URLs.
+3. Run these checks before deployment.
+
+```sh
+npm ci
+node test.mjs
+node prepare.mjs
+npx wrangler deploy --dry-run --outdir generated/bundle
+```
+
+The generated configuration is ignored by Git. Rerun prepare after any source, asset or account change. Use the whole repository as the checkout, with `cloudflare` as the working directory.
+
+## First deployment
+
+Apply migrations only to the new staging database. Confirm the account and database in the generated config first.
+
+```sh
+npx wrangler d1 migrations apply DB --remote
+npx wrangler deploy
+```
+
+The Worker denies requests until configured. In the Worker dashboard, protect its entire workers.dev hostname with Cloudflare Access. Allow only approved tester emails. Use a single application covering every path, with no bypass policies. Configure these Worker secrets through the dashboard and deploy the saved settings.
+
+- `ACCESS_TEAM` is the team slug alone, without the cloudflareaccess.com suffix.
+- `ACCESS_AUD` is the exact audience tag for this staging application.
+- `TRUST_EDITOR_EMAIL` is the one approved owner's email, also allowed by the Access policy.
+
+Test signed-out access, non-owner denial at /admin and /api/draft, owner login, saved drafts, draft media, enquiries and fake applications. The generated home page removes the live Razorpay link. Never test with real money or beneficiary information.
+
+For Git integration, use the cloudflare-staging branch, the cloudflare working directory, `node test.mjs && node prepare.mjs` as the build command and `npx wrangler deploy` as the deploy command. Provide the two build variables above in the trust's build settings. Keep previews and non-production branch deployments disabled. Apply future migrations separately before deploying code that needs them.
+
+## Before public launch
+
+Keep this preview private. A production deployment needs separate resources, guest access for browsing and donations, public member login, continued owner-only checks for private data, approved content and a tested migration plan. Keep the existing domain untouched until that review.
+
+[Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) · [Access verification](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)

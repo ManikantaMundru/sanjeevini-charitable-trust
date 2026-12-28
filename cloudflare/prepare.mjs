@@ -1,0 +1,54 @@
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+process.chdir(fileURLToPath(new URL('.', import.meta.url)));
+const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+const database = process.env.STAGING_D1_ID;
+if (!/^[0-9a-f]{32}$/i.test(account || '') ||
+    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(database || '')) {
+  throw new Error('Supply the new trust account ID and STAGING_D1_ID. Nothing was deployed.');
+}
+
+const config = {
+  name: 'sanjeevini-staging',
+  account_id: account,
+  main: 'worker.mjs',
+  compatibility_date: '2026-05-15',
+  workers_dev: true,
+  preview_urls: false,
+  assets: {
+    directory: './generated/assets',
+    binding: 'ASSETS',
+    html_handling: 'none',
+    run_worker_first: true
+  },
+  d1_databases: [{
+    binding: 'DB', database_name: 'sanjeevini-staging',
+    database_id: database, migrations_dir: '../drizzle'
+  }],
+  r2_buckets: [{ binding: 'BUCKET', bucket_name: 'sanjeevini-staging-media' }]
+};
+
+await rm('generated/assets', { recursive: true, force: true });
+await mkdir('generated/assets', { recursive: true });
+await cp('../public', 'generated/assets', { recursive: true });
+
+const source = file => readFile('../' + file, 'utf8');
+const asset = (file, data) => writeFile('generated/assets/' + file, data);
+const payment = /<a [^>]*href="https:\/\/razorpay\.me\/[^"]+"[^>]*>[^<]*<\/a>/g;
+const homepage = (await source('homepage.html')).replace(payment,
+  '<p>Online payments are disabled in this preview.</p>');
+if (homepage.includes('razorpay.me/')) throw new Error('Review staging payment links.');
+for (const page of ['homepage.html', 'editor.html']) {
+  const html = page === 'homepage.html' ? homepage : await source(page);
+  await asset(page, html.replace('<body>',
+    '<body><div style="background:#163e2f;color:white;padding:.6rem;text-align:center">Private test site · Use fictional entries only. Do not make payments.</div>'));
+}
+
+const community = (await source('public/community.js'))
+  .replace('/signout-with-chatgpt?return_to=%2F', '/cdn-cgi/access/logout')
+  .replace(/    const native=linkTo\('Continue with ChatGPT'[\s\S]*?dashboard\.append\(native,status\);/,
+    "    dashboard.append(linkTo('Sign in with Cloudflare Access','/','btn outline'),status);");
+if (community.includes('with-chatgpt')) throw new Error('Review sign-in routes.');
+await asset('community.js', community);
+await writeFile('wrangler.json', JSON.stringify(config, null, 2) + '\n');
