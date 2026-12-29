@@ -112,13 +112,15 @@ for(const [selector,value] of [
   ['#registration-number',profile.registrationNumber],
   ['#registration-status',profile.registration12A],
   ['#approval-status',profile.approval80G],
-  ['#fcra-registration',profile.fcraRegistration],
-  ['#donor-status',profile.approval80G]
+  ['#fcra-registration',profile.fcraRegistration]
 ]){
   const field=$(selector);
-  if(field && value?.trim())field.textContent=value.trim();
+  if(!field)continue;
+  field.textContent=value?.trim() || '';
+  field.parentElement.hidden=!field.textContent;
 }
-$('.donor-info a')?.addEventListener('click',()=>$('#donate').close());
+const credentials=$('.credentials');
+if(credentials)credentials.hidden=!credentials.querySelector('div:not([hidden])');
 const locations=content.locations.filter(city=>city.sample===false);
 $('.impact-grid').hidden=!locations.length;
 const trusteeCard=$('.trustees a');
@@ -349,8 +351,13 @@ function records(filter){
     const body=element('div');
     body.append(element('h3',d.title),element('p',d.description));
     const icon=element('span',d.file?'PDF':'','paper');
-    const control=d.file ? linkTo('Download PDF',d.file) :
+    const control=d.file ? linkTo('View PDF',d.file) :
       action('Request a copy',()=>ask('Document request · '+d.title,'Please send me the latest available copy or status of the following record — '+d.title+'.'),'text-link');
+    if(d.file){
+      control.target='_blank';
+      control.rel='noopener noreferrer';
+      control.setAttribute('aria-label','View PDF · '+d.title+' (opens in a new tab)');
+    }
     row.append(icon,body,control);
     box.append(row);
   });

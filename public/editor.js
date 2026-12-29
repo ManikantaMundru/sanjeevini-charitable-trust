@@ -54,7 +54,7 @@ const schemas={
     ['contact','Contact invitation','area',900],['appeal','Donation appeal','area',900],
     ['registrationNumber','Trust registration number (optional)','optional',90],
     ['registration12A','12A / 12AB status and validity, if verified','optional',130],
-    ['approval80G','80G status and validity, if verified (also shown to donors)','optional',130],
+    ['approval80G','80G approval period','optional',130],
     ['fcraRegistration','FCRA number and certificate date (optional)','optional',130]
   ],1,1],
   stories:['Homepage slides','The first slide opens the homepage. Use a landscape photo with room for the headline.',[

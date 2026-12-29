@@ -1,4 +1,4 @@
-import { withTrustRecords } from './trust-records.mjs';
+import { isPublicRecord, withTrustRecords } from './trust-records.mjs';
 import { withExamples, hasUnreviewedSamples } from './examples.mjs';
 import {statistics,register,verifyOrder,webhook} from './payments.mjs';
 import { mailEnabled, queueOfficeCheck } from './ledger.mjs';
@@ -47,7 +47,7 @@ function valid(data) {
       ((!a.bank&&!a.holder&&!a.account&&!a.ifsc) || (a.bank&&a.holder&&/^[0-9]{6,24}$/.test(a.account)&&/^[A-Z]{4}0[A-Z0-9]{6}$/.test(a.ifsc))),1,1)) &&
     list('documents', a => clean(a.title) && clean(a.description,360) &&
       ['Registration','Reports','Policies'].includes(a.category) &&
-      (a.file === '' || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
+      (a.file === '' || isPublicRecord(a.file) || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
     list('quotes', a => clean(a.name) && clean(a.role) && clean(a.source) && optional(a.attribution,90) && clean(a.quote,600)) &&
     list('events', a => sample(a) && clean(a.title) && clean(a.location) && clean(a.details,700) &&
       eventTime(a.date) && (!a.end || (eventTime(a.end) && a.end>a.date))) &&

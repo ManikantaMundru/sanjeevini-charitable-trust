@@ -267,13 +267,12 @@
       <div class="wrap section">
         <div class="eyebrow"><svg class="icon"><use href="#sprout"/></svg>Transparency</div>
         <h2>Trust registration &amp; documents</h2>
-        <dl class="credentials">
-          <div><dt>Trust deed registration</dt><dd id="registration-number">Not published</dd></div>
-          <div><dt>Section 12A registration</dt><dd id="registration-status">Status unconfirmed</dd></div>
-          <div><dt>Section 80G approval</dt><dd id="approval-status">Status unconfirmed</dd></div>
-          <div><dt>FCRA registration</dt><dd id="fcra-registration">Status unconfirmed</dd></div>
+        <dl class="credentials" hidden>
+          <div><dt>Trust deed registration</dt><dd id="registration-number"></dd></div>
+          <div><dt>Section 12A registration</dt><dd id="registration-status"></dd></div>
+          <div><dt>Section 80G approval</dt><dd id="approval-status"></dd></div>
+          <div><dt>FCRA registration</dt><dd id="fcra-registration"></dd></div>
         </dl>
-        <p>AY stands for assessment year. For a more recent order or a copy of a document, contact the trust below.</p>
         <div class="cities docfilters" aria-label="Document categories"></div>
         <div id="records" aria-live="polite"></div>
         <button data-open="info" class="text-link">Privacy and donation policies</button>
@@ -308,6 +307,7 @@
   <footer class="wrap">
     <a href="#home" class="identity"><img src="tree.svg" width="52" height="50" alt=""><span>Sanjeevini<small>Charitable Trust</small></span></a>
     <div class="links">
+      <button type="button" class="footer-donate" data-open="donate"><svg class="icon" aria-hidden="true"><use href="#heart"/></svg>Donate now</button>
       <a href="#trustees">Trustees</a>
       <a href="#voices">What people say</a><a href="#events">Events</a>
       <a href="/admin" target="_top">Admin</a>
@@ -343,7 +343,6 @@
     <div class="eyebrow"><svg class="icon"><use href="#heart"/></svg>Make a donation</div>
     <h2 id="donate-title">Support our work</h2>
     <p>Your contribution helps provide learning materials, medical supplies and community meals.</p>
-    <p class="donor-info"><strong>80G approval</strong> · <span id="donor-status">Status unconfirmed</span> · <a href="#documents" class="text-link">View trust details</a></p>
     <div class="gift-choice" role="group" aria-label="Donation method">
       <button type="button" aria-controls="online-payment" aria-pressed="true">Razorpay</button>
       <button type="button" aria-controls="direct-payment" aria-pressed="false">UPI or bank transfer</button>
@@ -371,7 +370,7 @@
         <p role="status" id="transfer-status"></p>
       </details>
     </div>
-    <p class="note">For a receipt or questions about eligibility, <a href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Donation%20enquiry">contact the trust</a>.</p>
+    <p class="note"><a href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Donation%20receipt">Request a receipt</a></p>
     <button class="text-link" data-request="Celebration">Sponsor a special occasion</button><br>
     <button data-open="info" class="text-link">Payment policies and trust records</button>
   </dialog>
@@ -400,7 +399,6 @@
     <button class="close" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
     <h2 id="info-title">Policies &amp; records</h2>
     <h3>Trust documents</h3>
-    <p>To request registration documents, recent accounts or information about 80G eligibility, contact the trust directly.</p>
     <a class="text-link" href="mailto:sanjeevinicharitabletrusts@gmail.com?subject=Request%20for%20trust%20documents">Request documents by email</a>
     <h3>Contact and privacy</h3>
     <p>The trust stores your contact details and requests privately for follow-up. Signed-in requests also appear on your dashboard. Deleting a site account removes its profile and linked requests. Contact us separately to remove guest requests or inbox messages. If you choose WhatsApp or email, that app receives a draft for you to review and send instead. Please leave sensitive personal and medical details out of enquiries.</p>

@@ -40,12 +40,32 @@ assert.match(data.profile[0].fcraRegistration,/094370020/);
 for (const field of ['registration12A','approval80G']) {
   assert.match(data.profile[0][field],/AY 2022–23 to AY 2026–27/);
 }
-assert.deepEqual(data.documents.map(d=>d.file), original.documents.map(d=>d.file));
+const bundled=['trust-deed','section-12a','section-80g','fcra'].map(name=>'/records/'+name+'.pdf');
+assert.deepEqual(data.documents.slice(0,4).map(d=>d.file),bundled);
+for (const path of bundled) {
+  const pdf=readFileSync(new URL('../public'+path,import.meta.url));
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+}
+const v1=structuredClone(data);
+v1.trustRecordsVersion=1;
+v1.profile[0].registration12A='';
+v1.profile[0].approval80G+='.'+' Please confirm eligibility for a new donation with the trust.';
+v1.documents[0]={...original.documents[0],description:'The original trust deed was registered in Bengaluru on 30 July 2001.'};
+v1.documents[1].file='/api/files/00000000-0000-0000-0000-000000000000.pdf';
+const migrated=withTrustRecords(v1);
+assert.equal(migrated.profile[0].registration12A,'');
+assert.equal(migrated.profile[0].approval80G,'AY 2022–23 to AY 2026–27');
+assert.equal(migrated.documents[0].file,bundled[0]);
+assert.equal(migrated.documents[1].file,v1.documents[1].file);
+const invalid=structuredClone(site);
+invalid.data.documents[0].file='/records/private.pdf';
+assert.equal((await call('content',invalid)).status,400);
 assert.deepEqual(data.documents.slice(4),original.documents.slice(4));
 assert.match(data.documents[0].description,/30 July 2001/);
 assert.equal(original.profile[0].registrationNumber,undefined);
 const updated=structuredClone(data);
 updated.profile[0].approval80G='';
+updated.documents[0].file='';
 assert.deepEqual(withTrustRecords(updated),updated);
 const earlier=structuredClone(original);
 earlier.profile[0].registration12A='Owner edit';

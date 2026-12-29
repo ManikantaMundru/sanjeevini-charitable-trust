@@ -90,8 +90,8 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 .credentials div{border-top:2px solid #7da477;padding:1rem 0}
 .credentials dt{font-weight:700}
 .credentials dd{margin:.3rem 0 0;overflow-wrap:anywhere}
-#donate .donor-info{font-size:.95rem;margin:.6rem 0;overflow-wrap:anywhere}
-#donate .donor-info a{margin:0;font-size:inherit}
+footer .footer-donate{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;color:var(--green);font-weight:700}
+footer .footer-donate .icon{width:1.1em;height:1.1em}
 #volunteer-cards article{display:flex;flex-direction:column;align-items:flex-start}
 #volunteer-cards p{flex:1}
 #volunteers .btn{display:inline-flex;margin:0 .45rem .6rem 0}

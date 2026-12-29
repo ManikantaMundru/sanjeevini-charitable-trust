@@ -129,7 +129,7 @@ export async function serve(request,bindings,ctx,production=false) {
     const staticFile = /^\/(?:optimized\/[\w-]+\.(?:webp|jpg)|fonts\/[\w-]+\.ttf|(?:flourish|tree)\.svg)$/.test(path);
     const cacheable = publicSite && staticFile && !url.search && asset.status === 200;
     response.headers.set('Cache-Control', cacheable ? 'public, max-age=86400' : 'private, no-store');
-    if (!publicSite || url.searchParams.has('preview') || url.searchParams.has('account')) {
+    if (!publicSite || path.startsWith('/records/') || url.searchParams.has('preview') || url.searchParams.has('account')) {
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
     response.headers.set('X-Content-Type-Options', 'nosniff');
