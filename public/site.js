@@ -108,11 +108,17 @@ $('.story h2').replaceChildren(profile.heading,element('br'),element('em',profil
 all('.story p').forEach((p,i)=>p.textContent=i?profile.about:profile.intro);
 $('#contact-copy').textContent=profile.contact;
 $('#donate p').textContent=profile.appeal;
-$('#impact .source').textContent=content.statisticsNote;
-if (content.locations.some(c=>c.sample)) {
-  $('.region h2').textContent='Across communities';
-  $('.region > p').textContent='Explore local activities and ideas for new projects. The lighter pins show where you could help start something new.';
-} else $('.region > p').textContent='Choose a pin or a city to explore local activities.';
+for(const [selector,value] of [
+  ['#registration-number',profile.registrationNumber],
+  ['#registration-status',profile.registration12A],
+  ['#approval-status',profile.approval80G],
+  ['#donor-status',profile.approval80G]
+]){
+  if(value?.trim())$(selector).textContent=value.trim();
+}
+$('.donor-info a').onclick=()=>$('#donate').close();
+const locations=content.locations.filter(city=>city.sample===false);
+$('.impact-grid').hidden=!locations.length;
 const trusteeCard=$('.trustees a');
 $('.trustees').replaceChildren(...content.trustees.map(person=>{
   const card=trusteeCard.cloneNode(true);
@@ -278,33 +284,42 @@ enquiry.onsubmit = event => {
 
 const cityList=$('.region .cities');
 cityList.replaceChildren();
-content.locations.forEach((city,i)=>{
+locations.forEach((city,i)=>{
   const pin=action('',()=>selectCity(i),'marker');
-  pin.setAttribute('aria-label','Explore '+city.city+(city.sample?' project idea':''));
+  pin.setAttribute('aria-label','Explore '+city.city);
   pin.style.left=city.x+'%';
   pin.style.top=city.y+'%';
   pin.dataset.city=i;
   pin.title=city.city;
   pin.classList.toggle('west',city.x>52);
-  pin.classList.toggle('example',city.sample);
   $('.map').append(pin);
   const button=action(city.city,()=>selectCity(i));
   button.dataset.city=i;
-  if(city.sample) button.setAttribute('aria-label',city.city+' project idea');
   cityList.append(button);
 });
 let selectedCity;
 function selectCity(i){
-  const place=content.locations[i];
+  const place=locations[i];
   all('[data-city]').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.city===i)));
-  $('.place .eyebrow').textContent=place.city + (place.sample?' · Project idea':'');
+  $('.place .eyebrow').textContent=place.city;
   $('.place h3').textContent=place.title;
   $('.place p').textContent=place.text;
   if (selectedCity!==undefined && selectedCity!==i) motion.swap($('.place'));
   selectedCity=i;
 }
-selectCity(0);
-$('.stats').style.setProperty('--total',content.statistics.length);
+if(locations.length)selectCity(0);
+const period=content.statisticsPeriod?.trim();
+const dated=period && /\b(?:19|20)\d{2}\b/.test(period) && content.statisticsNote?.trim()
+  && !/period was not specified/i.test(content.statisticsNote);
+const figures=dated?content.statistics:[
+  [content.programmes.length,'Programmes'],
+  [new Set(locations.map(place=>place.city.trim().toLowerCase())).size,'Cities featured'],
+  [galleryPhotos.length,'Gallery photos']
+].filter(([count])=>count>0);
+$('.stats').style.setProperty('--total',figures.length);
+$('.stats').setAttribute('aria-label',dated?'Reported impact':'On this website');
+$('#impact .source').textContent=dated?period+' · '+content.statisticsNote:'';
+$('.impact-results').hidden=!figures.length;
 let quoteIndex=0;
 function quote(i){
   if (!content.quotes.length) return;
@@ -313,11 +328,12 @@ function quote(i){
   const entry=content.quotes[quoteIndex];
   if (previous!==quoteIndex) motion.swap($('#voices figure'), i>previous?1:-1);
   $('#voices blockquote').textContent='“'+entry.quote+'”';
-  $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',entry.role+' · '+entry.source));
+  $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',[entry.role,entry.attribution].filter(Boolean).join(' · ')));
   $('.quote-controls span').textContent=(quoteIndex+1)+' / '+content.quotes.length;
 }
 quote(0);
 $('#voices').hidden=!content.quotes.length;
+all('a[href="#voices"]').forEach(link=>link.hidden=!content.quotes.length);
 $('.quote-controls').hidden=content.quotes.length<2;
 all('.quote-controls button').forEach((b,i)=>b.onclick=()=>quote(quoteIndex+(i?1:-1)));
 swipe($('#voices figure'),step=>quote(quoteIndex+step));
@@ -348,11 +364,11 @@ const indiaTime=value=>Date.parse(value+':00+05:30');
 const eventEnd=item=>item.end?indiaTime(item.end):indiaTime(item.date)+3600000;
 const upcoming=content.events.filter(e=>e.sample||eventEnd(e)>Date.now()).sort((a,b)=>Number(a.sample)-Number(b.sample)||a.date.localeCompare(b.date));
 upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
-if(upcoming.some(item=>item.sample)) {
-  $('#events h2').textContent='Community events';
-  if(upcoming.every(item=>item.sample)) {
-    dates.before(element('p','Choose an activity and tell us when you’re free. We’ll be in touch when the next date is confirmed.','note'));
-  }
+const scheduled=upcoming.filter(item=>!item.sample);
+const opportunities=upcoming.filter(item=>item.sample);
+if(!scheduled.length){
+  $('#events .eyebrow').textContent='Community activities';
+  $('#events h2').textContent='Ways to get involved';
 }
 const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
 for (const item of upcoming) {
@@ -360,6 +376,7 @@ for (const item of upcoming) {
   const copy=element('div');
   box.id=item.id;
   if(item.sample){
+    if(scheduled.length && item===opportunities[0])dates.append(element('h2','Ways to get involved'));
     const related=content.posts.find(post=>item.album && post.album===item.album);
     const cover=photo(related?.image||'children','');
     cover.className='activity-cover';
@@ -431,9 +448,9 @@ for (const item of upcoming) {
   dates.append(box);
 }
 if(!upcoming.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
-for (const [value, name] of content.statistics) {
+for (const [value, name] of figures) {
   const stat = element('div');
-  stat.append(element('dt', name), element('dd', value));
+  stat.append(element('dt', name), element('dd', String(value)));
   $('.stats').append(stat);
 }
 

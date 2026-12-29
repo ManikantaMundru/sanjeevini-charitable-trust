@@ -24,14 +24,17 @@ function eventTime(value) {
 function valid(data) {
   const list = (k, check, min=0, max=100) => Array.isArray(data[k]) && data[k].length >= min &&
     data[k].length <= max && data[k].every(item => item && check(item));
+  const optional = (value,max) => value === undefined || clean(value,max,0);
   const pair = a => Array.isArray(a) && a.length === 2;
   const sample = a => typeof a.sample === 'boolean';
   const photo = a => Array.isArray(a) && image(a[0]) && clean(a[1],200) && (a.length===2 || (a.length===3 && clean(a[2],100,0)));
   return data && list('profile', a => ['welcome','heading','emphasis','intro','about','contact','appeal'].every(k=>clean(a[k],900)) &&
+      optional(a.registrationNumber,90) && optional(a.registration12A,130) && optional(a.approval80G,130) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email) && /^[+0-9 ()-]{8,25}$/.test(a.phone),1,1)
     && list('trustees', a=>image(a.image)&&clean(a.name)&&clean(a.role)&&/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(a.email),1,30)
     && list('programmes',a=>clean(a.title,70)&&clean(a.text,450)&&clean(a.action,60),3,3)
-    && clean(data.statisticsNote, 300) &&
+    && clean(data.statisticsNote, 300) && optional(data.statisticsPeriod,60) &&
+    (!data.statisticsPeriod || (/\b(?:19|20)\d{2}\b/.test(data.statisticsPeriod) && !/period was not specified/i.test(data.statisticsNote))) &&
     list('statistics', a => pair(a) && clean(a[0],15) && clean(a[1],40),1,6) &&
     list('locations', a => clean(a.title) && clean(a.text,900) && clean(a.city,50) && sample(a) && [a.x,a.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100),1,80) &&
     list('stories', a => image(a.image) && clean(a.title,50) && clean(a.emphasis,50) && clean(a.description,320),1,12) &&
@@ -44,7 +47,7 @@ function valid(data) {
     list('documents', a => clean(a.title) && clean(a.description,360) &&
       ['Registration','Reports','Policies'].includes(a.category) &&
       (a.file === '' || (clean(a.file) && uploadName.test(a.file) && a.file.endsWith('.pdf')))) &&
-    list('quotes', a => clean(a.name) && clean(a.role) && clean(a.source) && clean(a.quote,600)) &&
+    list('quotes', a => clean(a.name) && clean(a.role) && clean(a.source) && optional(a.attribution,90) && clean(a.quote,600)) &&
     list('events', a => sample(a) && clean(a.title) && clean(a.location) && clean(a.details,700) &&
       eventTime(a.date) && (!a.end || (eventTime(a.end) && a.end>a.date))) &&
     list('posts', a => ['Blog','Event highlights'].includes(a.category) && typeof a.sample === 'boolean' &&

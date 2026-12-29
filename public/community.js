@@ -119,7 +119,11 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   for(const entry of content.volunteers||[]){
     const card=element('article');
     card.append(element('span',entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
-    if(entry.sample)card.append(action('Volunteer with us',()=>apply('Volunteer',entry.name+' · '+entry.role),'text-link'));
+    if(entry.sample){
+      const label=entry.name==='Reading mentor'?'Become a reading mentor':
+        entry.name==='Kitchen volunteer'?'Join the kitchen team':'Enquire about this role';
+      card.append(action(label,()=>apply('Volunteer',entry.name+' · '+entry.role),'text-link'));
+    }
     el('volunteer-cards').append(card);
   }
   const pay=content.giving?.[0]||{};

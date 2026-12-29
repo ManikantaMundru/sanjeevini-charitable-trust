@@ -153,3 +153,4 @@ await import('./import.test.mjs');
 
 await import('./public.test.mjs');
 await import('./examples.test.mjs');
+await import('./drive.test.mjs');

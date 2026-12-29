@@ -16,44 +16,109 @@ async function webp(file){
 function loadGoogle(url){
   return new Promise((resolve,reject)=>{
     const script=node('script');
+    const fail=()=>{
+      clearTimeout(timer);
+      script.remove();
+      reject(Error('Could not load Google Drive. Check your connection or browser restrictions and try again.'));
+    };
+    const timer=setTimeout(fail,15000);
     script.src=url;
-    script.onload=resolve;
-    script.onerror=()=>reject(Error('Could not load Google.'));
+    script.onload=()=>{clearTimeout(timer);resolve();};
+    script.onerror=fail;
     document.head.append(script);
   });
 }
 let pickerReady;
-async function drivePicker(start,report){
+function preparePicker(){
+  if(!pickerReady){
+    pickerReady=Promise.all([
+      window.gapi?.load || loadGoogle('https://apis.google.com/js/api.js'),
+      window.google?.accounts?.oauth2 || loadGoogle('https://accounts.google.com/gsi/client')
+    ]).then(()=>new Promise((resolve,reject)=>{
+      const fail=()=>reject(Error('Google Picker did not load. Retry or upload from your device.'));
+      gapi.load('picker',{callback:resolve,onerror:fail,timeout:15000,ontimeout:fail});
+    })).catch(error=>{pickerReady=null;throw error;});
+  }
+  return pickerReady;
+}
+function driveToken(clientId){
+  // Only the office requests file access. Never persist the access token.
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Google sign-in timed out. Please try again.')),180000);
+    function finish(token,message){
+      clearTimeout(timer);
+      if(token)resolve(token);
+      else reject(Error(message));
+    }
+    try{
+      google.accounts.oauth2.initTokenClient({
+        client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',include_granted_scopes:false,
+        error_callback:error=>finish(null,error.type==='popup_failed_to_open'
+          ?'Allow pop-ups for this admin site and try again.':'Google sign-in closed. You can try again.'),
+        callback:response=>finish(response.access_token,'Google Drive permission was not granted.')
+      }).requestAccessToken();
+    }catch(error){clearTimeout(timer);reject(error);}
+  });
+}
+function chooseDriveFiles(drive,token){
+  return new Promise((resolve,reject)=>{
+    const root=document.documentElement;
+    const close=button('Close Drive',()=>finish([]),'btn drive-close');
+    const escape=event=>{
+      if(event.key==='Escape'){event.preventDefault();finish([]);}
+    };
+    let picker,finished=false;
+    function finish(files,error){
+      if(finished)return;
+      finished=true;
+      document.removeEventListener('keydown',escape,true);
+      close.remove();
+      root.classList.remove('drive-picking');
+      // Hiding a picker may trigger a second CANCEL callback.
+      try{picker?.setVisible(false);}catch{}
+      try{picker?.dispose();}catch{}
+      if(error)reject(error);
+      else resolve(files);
+    }
+    try{
+      const view=new google.picker.DocsView().setMimeTypes('image/jpeg,image/png,image/webp');
+      const {Action,Feature,PickerBuilder}=google.picker;
+      const width=Math.max(566,Math.min(1051,window.innerWidth-32));
+      const height=Math.max(350,Math.min(650,window.innerHeight-88));
+      picker=new PickerBuilder().addView(view).setAppId(drive.app).setDeveloperKey(drive.key)
+        .setOrigin(window.location.origin).setSize(width,height)
+        .setOAuthToken(token).enableFeature(Feature.MULTISELECT_ENABLED)
+        .setCallback(result=>{
+          if(result.action===Action.PICKED)finish(result.docs||[]);
+          else if(result.action===Action.CANCEL)finish([]);
+          else if(result.action===Action.ERROR)finish([],Error('Google Picker failed. Check the Picker API key and allowed websites for '+window.location.origin+'.'));
+        }).build();
+      root.classList.add('drive-picking');
+      document.addEventListener('keydown',escape,true);
+      picker.setVisible(true);
+      if(!finished)document.body.append(close);
+    }catch(error){finish([],error);}
+  });
+}
+async function drivePicker(start,report,active){
+  report('Connecting to Google Drive…');
   const {drive}=await api('config');
   if(!drive)return report('Connect Google Picker in the hosting settings first. You can upload local photos now.');
-  if(!pickerReady){
-    await Promise.all([loadGoogle('https://apis.google.com/js/api.js'),loadGoogle('https://accounts.google.com/gsi/client')]);
-    await new Promise(resolve=>gapi.load('picker',resolve));
-    pickerReady=true;
-  }
-  // No Drive scope is requested in the member sign-in flow.
-  const client=google.accounts.oauth2.initTokenClient({
-    client_id:drive.client,scope:'https://www.googleapis.com/auth/drive.file',include_granted_scopes:false,
-    error_callback:()=>report('Google Drive was not connected.'),
-    callback:response=>{
-      if(!response.access_token)return report('Google Drive permission was not granted.');
-      const token=response.access_token;
-      const view=new google.picker.DocsView().setMimeTypes('image/jpeg,image/png,image/webp');
-      new google.picker.PickerBuilder().addView(view).setAppId(drive.app).setDeveloperKey(drive.key)
-        .setOAuthToken(token).enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
-        .setCallback(result=>{
-          if(result.action!==google.picker.Action.PICKED)return;
-          start(result.docs,async entry=>{
-            const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(entry.id)+'?alt=media&supportsAllDrives=true',{
-              headers:{Authorization:'Bearer '+token}
-            });
-            if(!res.ok)throw Error('Download from Drive failed.');
-            return res.blob();
-          });
-        }).build().setVisible(true);
-    }
+  await preparePicker();
+  if(!active())return;
+  report('Complete sign-in in the Google window.');
+  const token=await driveToken(drive.client);
+  if(!active())return;
+  report('Select photos in Google Drive or choose Close Drive to return.');
+  const files=await chooseDriveFiles(drive,token);
+  if(!files.length)return report('No photos selected. Retry Drive or choose photos from your device.');
+  await start(files,async entry=>{
+    const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(entry.id)+'?alt=media&supportsAllDrives=true',{
+      headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(45000)
+    });
+    if(!res.ok)throw Error('Download from Drive failed.');
+    return res.blob();
   });
-  client.requestAccessToken();
 }
 function uploadPanel(body){
   const tip=node('div','','tip');
@@ -121,7 +186,17 @@ function uploadPanel(body){
     }
   }
   input.onchange=()=>start([...input.files]);
-  tip.append(label,button('Import selected photos from Google Drive',()=>drivePicker(start,report).catch(e=>report(e.message))),progress);
+  const openDrive=button('Import selected photos from Google Drive',async()=>{
+    if(busy||openDrive.disabled)return;
+    openDrive.disabled=input.disabled=true;
+    try{await drivePicker(start,report,()=>tip.isConnected&&!busy);}
+    catch(error){report(error.message);}
+    finally{
+      openDrive.disabled=input.disabled=false;
+      if(tip.isConnected)openDrive.focus({preventScroll:true});
+    }
+  });
+  tip.append(label,openDrive,progress);
   body.append(tip);
 }
 function photoSelection(body,list,items){

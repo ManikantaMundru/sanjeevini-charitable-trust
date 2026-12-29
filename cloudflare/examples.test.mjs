@@ -44,7 +44,7 @@ data.events.pop();
 
 // Check that examples do not expose calendar links or registration controls.
 const js=source('site.js');
-const renderCalendar=js.slice(js.indexOf("const dates=$('#dates')"),js.indexOf("for (const [value, name] of content.statistics)"));
+const renderCalendar=js.slice(js.indexOf("const dates=$('#dates')"),js.indexOf("for (const [value, name] of figures)"));
 function element(tag,text=''){
   return {tag,text,children:[],append(...items){this.children.push(...items);},before(){}};
 }
@@ -55,13 +55,29 @@ runInNewContext(renderCalendar,{
   linkTo:label=>element('a',label),photo:()=>element('img'),communityUI:()=>({}),openDialog(){},preview:false,
   location:{origin:'https://test.invalid',hostname:'test.invalid'},URLSearchParams,TextEncoder
 });
-assert.equal(dates.children.length,2);
+assert.equal(dates.children.length,3);
+assert.equal(dates.children[1].text,'Ways to get involved');
 assert.match(JSON.stringify(dates.children[0]),/Google Calendar/);
 assert.match(JSON.stringify(dates.children[0]),/Register interest/);
-assert.match(JSON.stringify(dates.children[1]),/one slate/);
-assert.doesNotMatch(JSON.stringify(dates.children[1]),/Google Calendar|Register interest|Google Maps|Share event|Example|Sample|2099/);
+assert.match(JSON.stringify(dates.children[2]),/one slate/);
+assert.doesNotMatch(JSON.stringify(dates.children[2]),/Google Calendar|Register interest|Google Maps|Share event|Example|Sample|2099/);
 
 for(const key of sections)data[key]=data[key].filter(row=>!row.sample);
 assert.equal((await call('content',site)).status,200);
 assert.deepEqual((await (await call('content')).json()).data,data);
 console.log('Editable examples, calendar boundaries, draft privacy and permanent removal passed.');
+
+// A legacy total cannot be published with a guessed period or stale source.
+data.statisticsPeriod='unknown';
+assert.equal((await call('content',site)).status,400);
+data.statisticsPeriod='2025';
+assert.equal((await call('content',site)).status,400);
+data.statisticsNote='Fixture report';
+data.profile[0].registrationNumber='Test registration';
+data.profile[0].registration12A='Test status';
+data.profile[0].approval80G='Test approval';
+data.quotes[0].attribution='Test location';
+assert.equal((await call('content',site)).status,200);
+data.profile[0].approval80G='x'.repeat(131);
+assert.equal((await call('content',site)).status,400);
+console.log('Registration and dated reporting field checks passed.');

@@ -75,7 +75,22 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 #volunteer-cards p { margin: 0; max-width: none; }
 #volunteer-cards .eyebrow { letter-spacing: .09em; line-height: 1.5; }
 #volunteer-cards h3{font-size:1.75rem;margin:.8rem 0}
-#volunteer-profiles .pathways{border-radius:15px}
+.volunteer-docs{
+  display:flex;align-items:center;flex-wrap:wrap;gap:1rem;
+  padding:clamp(1.35rem,2.6vw,2.25rem);background:#eaf2dc;border-radius:1.25rem
+}
+.volunteer-docs div{flex:1 1 17rem}
+.volunteer-docs h3{font-size:1.9rem}
+.volunteer-docs p{margin:.45rem 0 0;font-size:1rem}
+.volunteer-docs .btn{padding-inline:1.25rem}
+.credentials{margin:2rem 0 1.25rem;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.credentials div{border-top:2px solid #7da477;padding:1rem 0}
+.credentials dt{font-weight:700}
+.credentials dd{margin:.3rem 0 0;overflow-wrap:anywhere}
+#donate .donor-info{font-size:.95rem;margin:.6rem 0;overflow-wrap:anywhere}
+#donate .donor-info a{margin:0;font-size:inherit}
+#volunteer-cards article{display:flex;flex-direction:column;align-items:flex-start}
+#volunteer-cards p{flex:1}
 #volunteers .btn{display:inline-flex;margin:0 .45rem .6rem 0}
 #celebrate{background:linear-gradient(90deg,#062e23ef,#153b2ec7 43%,#153b2e22),url(/optimized/sunset.webp) center 60%/cover;color:white}
 #celebrate .eyebrow{color:#e8ffb1}
@@ -142,7 +157,9 @@ label.tick input{width:auto;accent-color:var(--green)}
   .top a[aria-label=Facebook]{display:none}
   .top .wrap{gap:.6rem;font-size:.78rem}
   .pathways{display:grid;grid-template-columns:1fr 1fr;font-size:.91rem;gap:.85rem;text-align:center}
-  #volunteer-profiles .pathways{grid-template-columns:1fr}
+  .volunteer-docs .btn{width:100%}
+  .credentials{grid-template-columns:1fr;gap:0}
+  .credentials div{padding:.75rem 0}
   #trustees{min-height:auto}
   .trustees{gap:1.8rem 1rem}
   .trustees span{font-size:1.22rem}

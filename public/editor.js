@@ -51,7 +51,10 @@ const schemas={
     ['welcome','Welcome line','text',900],['heading','About heading','text',900],['emphasis','About emphasis','text',900],
     ['intro','Introduction','area',900],['about','About the trust','area',900],
     ['phone','Phone with country code','tel',25],['email','Contact email','email',180],
-    ['contact','Contact invitation','area',900],['appeal','Donation appeal','area',900]
+    ['contact','Contact invitation','area',900],['appeal','Donation appeal','area',900],
+    ['registrationNumber','Trust registration number (optional)','optional',90],
+    ['registration12A','12A / 12AB status and validity, if verified','optional',130],
+    ['approval80G','80G status and validity, if verified (also shown to donors)','optional',130]
   ],1,1],
   stories:['Homepage slides','The first slide opens the homepage. Use a landscape photo with room for the headline.',[
     ['title','First line','text',50],['emphasis','Second line','text',50],
@@ -60,10 +63,10 @@ const schemas={
   programmes:['Programmes','The three areas of work also appear in the volunteer form.',[
     ['title','Programme name','text',70],['text','Description','area',450],['action','Button label','text',60]
   ],3,3],
-  locations:['Impact map','Add a location and tap the India map to place its pin. The first location opens by default.',[
+  locations:['Impact map','Add a location and tap the India map to place its pin. Only verified locations appear on the public map.',[
     ['city','City or district','text',50],['title','Local project'],['text','Local story','area',900],['map','Position','map'],sample
   ],1,80],
-  statistics:['Impact figures','Keep the reporting period and source up to date. These totals are independent of the pins.',[
+  statistics:['Impact figures','Check every total before adding a reporting period and source. Leave the period blank to show programme, city and photo counts instead.',[
     [0,'Number or value','text',15],[1,'Label','text',40]
   ],1,6],
   events:['Events','Times use Indian Standard Time. Leave the end blank for a one-hour event. Registration requests appear in Applications.',[
@@ -77,7 +80,7 @@ const schemas={
     [0,'Photo','image'],[1,'Caption and image description','area',200],[2,'Event album','album',100]
   ],0,500],
   quotes:['Testimonials','Use approved quotes and include where they came from.',[
-    ['name','Display name'],['role','Role'],['source','Source'],['quote','Quote','area',600]
+    ['name','Display name'],['role','Role'],['source','Source for office records'],['attribution','Public location or year, if verified','optional',90],['quote','Quote','area',600]
   ]],
   trustees:['Trustees','Manage the public trustee directory and email links.',[
     ['name','Full name'],['role','Position'],['email','Public email','email'],['image','Portrait','image']
@@ -158,7 +161,7 @@ function overview(body) {
   const n=countSamples();
   const missing=data.documents.filter(d=>!d.file).length;
   tip.append(node('h3','Before you share'),
-    node('p',n+' starter entries · '+missing+' documents available by request. Starter entries appear on the website. Review them in their sections or remove them together.'));
+    node('p',n+' starter entries · '+missing+' documents available by request. Sample map pins stay off the website. Review them in their sections or remove them together.'));
   const actions=node('div','','actions');
   if(n)actions.append(button('Remove all samples',()=>{
     if(!data.locations.some(a=>!a.sample))return status('Keep at least one verified location first.');
@@ -221,7 +224,8 @@ function render() {
   if(section==='photos'||section==='pending')uploadPanel(body);
   if(section==='statistics') {
     const note=node('div','','row');
-    note.append(node('p',data.statisticsNote),button('Edit source',()=>edit('note')));
+    note.append(node('p',(data.statisticsPeriod||'Totals hidden')+' · '+data.statisticsNote),
+      button('Edit period and source',()=>edit('note')));
     body.append(note);
   }
   const bar=node('div','','bar-actions');
@@ -388,12 +392,12 @@ function mediaControl(item,key,type,caption,uploads) {
 function edit(index) {
   const note=index==='note';
   const fresh=index===-1;
-  const item=note?{source:data.statisticsNote}:fresh?(['statistics','photos'].includes(section)?[]:{}):structuredClone(data[section][index]);
-  const schema=note?[['source','Source and reporting period','area',300]]:schemas[section][2];
+  const item=note?{source:data.statisticsNote,period:data.statisticsPeriod}:fresh?(['statistics','photos'].includes(section)?[]:{}):structuredClone(data[section][index]);
+  const schema=note?[['period','Reporting period including year (optional)','optional',60],['source','Source for all figures','area',300]]:schemas[section][2];
   const reads=[],uploads=[];
   $('inputs').replaceChildren();
   $('validation').textContent='';
-  if(item.exampleId && item.sample) {
+  if(section!=='locations' && item.exampleId && item.sample) {
     $('inputs').append(node('p','This entry appears publicly. The sample checkbox is private to the office. Keep it checked until dates, details and permissions are confirmed.','tip'));
   }
   $('title').textContent=note?'Impact source':(fresh?'Add · ':'Edit · ')+schemas[section][0];
@@ -453,6 +457,8 @@ function edit(index) {
     $('validation').textContent='Applying…';
     try{
       reads.forEach(read=>read());
+      if(note && item.period && (!/\b(?:19|20)\d{2}\b/.test(item.period)||/period was not specified/i.test(item.source)))
+        throw Error('Include a four-digit year and replace the old source with the record supporting these figures.');
       if(item.exampleId && !item.sample)delete item.exampleId;
       if(section==='events'){
         if(item.end&&item.end<=item.date)throw Error('End time must be after the event starts.');
@@ -465,7 +471,7 @@ function edit(index) {
       for(const upload of uploads)await upload();
       query='';
       change(()=>{
-        if(note)data.statisticsNote=item.source;
+        if(note){data.statisticsNote=item.source;data.statisticsPeriod=item.period;}
         else if(fresh)data[section].push(item);
         else data[section][index]=item;
       });
