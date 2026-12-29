@@ -112,11 +112,13 @@ for(const [selector,value] of [
   ['#registration-number',profile.registrationNumber],
   ['#registration-status',profile.registration12A],
   ['#approval-status',profile.approval80G],
+  ['#fcra-registration',profile.fcraRegistration],
   ['#donor-status',profile.approval80G]
 ]){
-  if(value?.trim())$(selector).textContent=value.trim();
+  const field=$(selector);
+  if(field && value?.trim())field.textContent=value.trim();
 }
-$('.donor-info a').onclick=()=>$('#donate').close();
+$('.donor-info a')?.addEventListener('click',()=>$('#donate').close());
 const locations=content.locations.filter(city=>city.sample===false);
 $('.impact-grid').hidden=!locations.length;
 const trusteeCard=$('.trustees a');

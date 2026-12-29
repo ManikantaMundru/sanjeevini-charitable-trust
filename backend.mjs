@@ -1,3 +1,4 @@
+import { withTrustRecords } from './trust-records.mjs';
 import { withExamples, hasUnreviewedSamples } from './examples.mjs';
 import {statistics,register,verifyOrder,webhook} from './payments.mjs';
 import { mailEnabled, queueOfficeCheck } from './ledger.mjs';
@@ -29,7 +30,7 @@ function valid(data) {
   const sample = a => typeof a.sample === 'boolean';
   const photo = a => Array.isArray(a) && image(a[0]) && clean(a[1],200) && (a.length===2 || (a.length===3 && clean(a[2],100,0)));
   return data && list('profile', a => ['welcome','heading','emphasis','intro','about','contact','appeal'].every(k=>clean(a[k],900)) &&
-      optional(a.registrationNumber,90) && optional(a.registration12A,130) && optional(a.approval80G,130) &&
+      optional(a.registrationNumber,90) && optional(a.registration12A,130) && optional(a.approval80G,130) && optional(a.fcraRegistration,130) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email) && /^[+0-9 ()-]{8,25}$/.test(a.phone),1,1)
     && list('trustees', a=>image(a.image)&&clean(a.name)&&clean(a.role)&&/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(a.email),1,30)
     && list('programmes',a=>clean(a.title,70)&&clean(a.text,450)&&clean(a.action,60),3,3)
@@ -153,7 +154,7 @@ export async function handle(request, env, user) {
     if (/^\/api\/(member|requests|config|office)(\/|$)/.test(path))return await community(request,env,user,editor);
     if (path === '/api/content' && method === 'GET') {
       const site = await current(bucket);
-      if (env.STAGING === false && site.data) site.data = withExamples(site.data);
+      if (env.STAGING === false && site.data) site.data = withTrustRecords(withExamples(site.data));
       return json(site);
     }
     if(path==='/api/transfers'&&method==='POST'){
@@ -177,7 +178,7 @@ export async function handle(request, env, user) {
     if(path==='/api/import-published'&&method==='POST')return await importPublished(request,env);
     if (path === '/api/draft' && method === 'GET') {
       const draft = await current(bucket,'site/draft.json');
-      if (env.STAGING === false && draft.data) draft.data.data = withExamples(draft.data.data);
+      if (env.STAGING === false && draft.data) draft.data.data = withTrustRecords(withExamples(draft.data.data));
       return json(draft);
     }
     if (path === '/api/upload' && method === 'POST') return await upload(request,bucket);
