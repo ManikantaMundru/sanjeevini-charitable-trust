@@ -13,9 +13,10 @@ function imageURL(name) {
 function galleryCaption([, caption, album], index) {
   const label = (caption || '').trim();
   const generated = /^(?:(?:screen\s*shot|screen\s*recording|whatsapp (?:image|photo))\s+\d{4}\b|(?:img|dscf?|pxl|image|photo)[ _-]*\d{3,}|\d{8}[ _-]\d{6})/i;
-  if (label && !generated.test(label)) return label;
+  const fileId = /^(?:[a-f0-9]{8}(?:[ _-]?[a-f0-9]{4}){3}[ _-]?[a-f0-9]{12}|trust[ _-]*\d{1,4})(?:\.(?:jpe?g|png|webp))?$/i;
+  if (label && !generated.test(label) && !fileId.test(label)) return label;
   const group = album?.trim();
-  return (group && !generated.test(group) ? group : 'Sanjeevini') + ' · Photo ' + (index + 1);
+  return (group && !generated.test(group) && !fileId.test(group) ? group : 'Sanjeevini') + ' · Photo ' + (index + 1);
 }
 const preview = new URLSearchParams(location.search).has('preview');
 // Let a visitor open and close the dialog while site content is loading.
@@ -474,7 +475,7 @@ function showPhoto(index){
 function gallery(album=''){
   const filters=$('#album-filters'),box=$('#photos'),expand=$('#expand');
   filters.replaceChildren();
-  box.replaceChildren();
+  motion.clear(box);
   const albums=[...new Set(content.photos.map(a=>a[2]).filter(Boolean))];
   if(albums.length)for(const name of ['',...albums]){
     const b=action(name||'All photos',()=>gallery(name));
@@ -482,23 +483,29 @@ function gallery(album=''){
     filters.append(b);
   }
   visiblePhotos=galleryPhotos.filter(a=>!album||a[2]===album);
-  function draw(expanded, initial = false){
-    motion.clear(box);
-    visiblePhotos.slice(0,expanded?visiblePhotos.length:4).forEach(([id,caption],i)=>{
+  function draw(expanded){
+    // Retain loaded thumbnails and their focus when toggling the gallery.
+    if (!expanded && box.children.length > 4) motion.clear(box,4);
+    const start=box.children.length;
+    const end=expanded?visiblePhotos.length:Math.min(4,visiblePhotos.length);
+    const tiles=document.createDocumentFragment();
+    for(let i=start;i<end;i++){
+      const [id,caption]=visiblePhotos[i];
       const b=action('',()=>{showPhoto(i);openDialog('lightbox');});
       const label=element('span','','photo-label');
       label.setAttribute('aria-hidden','true');
       label.append(element('span',caption));
       b.append(photo(id,caption),label);
-      box.append(b);
-    });
-    motion.watch('#photos button','tile',initial?0:4);
+      tiles.append(b);
+    }
+    box.append(tiles);
+    motion.watch('#photos button','tile',start);
     expand.hidden=visiblePhotos.length<=4;
     expand.textContent=expanded?'Show fewer photos':'View all '+visiblePhotos.length+' photos';
     expand.setAttribute('aria-expanded',String(expanded));
     expand.onclick=()=>draw(!expanded);
   }
-  draw(false,true);
+  draw(false);
 }
 gallery();
 if(upcoming.some(e=>'#'+e.id===location.hash))document.getElementById(location.hash.slice(1)).scrollIntoView();
@@ -646,12 +653,12 @@ function createSiteMotion() {
     }
   }
 
-  function clear(container) {
-    for (const child of container.children) {
+  function clear(container, keep = 0) {
+    for (const child of Array.from(container.children).slice(keep)) {
       observer?.unobserve(child);
       running.get(child)?.cancel();
+      child.remove();
     }
-    container.replaceChildren();
   }
 
   function swap(node, direction = 0) {

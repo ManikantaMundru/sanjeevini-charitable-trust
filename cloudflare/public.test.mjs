@@ -11,6 +11,10 @@ const { galleryCaption, imageURL, optimizedImages } = runInNewContext(
 assert.equal(galleryCaption(['id', 'Screenshot 2025 04 06 at 21.16.35', 'Meals'], 8),'Meals · Photo 9');
 assert.equal(galleryCaption(['id', 'IMG_1234', ''], 2),'Sanjeevini · Photo 3');
 assert.equal(galleryCaption(['id', 'School visit', '2024'], 0),'School visit');
+for (const caption of ['01234567 89ab 4def 89ab 0123456789ab', 'trust 4', 'trust3', '01234567-89ab-4def-89ab-0123456789ab.jpg']) {
+  assert.equal(galleryCaption(['id',caption,''], 30),'Sanjeevini · Photo 31');
+}
+assert.equal(galleryCaption(['id','Trust 2026 school visit',''], 0),'Trust 2026 school visit');
 assert.equal(imageURL('/api/files/abc'), '/api/files/abc');
 assert.equal(imageURL('original'), '/images/original.jpg');
 for (const name of optimizedImages) assert.ok(existsSync(file('public' + imageURL(name))), name);
