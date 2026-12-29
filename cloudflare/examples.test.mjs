@@ -83,6 +83,25 @@ assert.match(JSON.stringify(dates.children[0]),/Register interest/);
 assert.match(JSON.stringify(dates.children[2]),/one slate/);
 assert.doesNotMatch(JSON.stringify(dates.children[2]),/Google Calendar|Register interest|Google Maps|Share event|Example|Sample|2099/);
 
+// Completed events stay visible, newest first, with working albums but no new sign-ups.
+const archive=element('div');
+const old={...realEvent,id:'past',date:'2020-01-01T10:00',title:'Archive item',album:'Books'};
+const recent={...old,id:'recent',date:'2021-02-05T10:00',title:'Recent item'};
+const archiveContext={
+  content:{...data,events:[old,future,recent],photos:[['children','Caption','Books']]},
+  $:()=>archive,element,action:label=>element('button',label),linkTo:label=>element('a',label),
+  photo:()=>element('img'),communityUI:({upcoming})=>{assert.equal(upcoming.length,0);return {};},
+  openDialog(){},preview:false,location:{origin:'https://test.invalid'}
+};
+runInNewContext(renderCalendar,archiveContext);
+assert.equal(archive.children[0].id,'recent');
+assert.equal(archive.children[1].id,'past');
+assert.equal(archive.children[2].text,'Ways to get involved');
+const pastCard=JSON.stringify(archive.children[0]);
+for(const text of ['Google Maps','Share event','View album','Recent item'])assert.ok(pastCard.includes(text));
+assert.doesNotMatch(pastCard,/Google Calendar|Register interest|Volunteer at this event|Calendar file/);
+console.log('Past event ordering, albums and registration boundaries passed.');
+
 for(const key of sections)data[key]=data[key].filter(row=>!row.sample);
 assert.equal((await call('content',site)).status,200);
 assert.deepEqual((await (await call('content')).json()).data,data);

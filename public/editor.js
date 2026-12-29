@@ -70,7 +70,7 @@ const schemas={
   statistics:['Impact figures','Check every total before adding a reporting period and source. Leave the period blank to show programme, city and photo counts instead.',[
     [0,'Number or value','text',15],[1,'Label','text',40]
   ],1,6],
-  events:['Events','Times use Indian Standard Time. Leave the end blank for a one-hour event. Registration requests appear in Applications.',[
+  events:['Events','Times use Indian Standard Time. Leave the end blank for a one-hour event. After the end time, published events appear under Past events with their linked album. Registration requests appear in Applications.',[
     ['title','Event title'],['date','Start date and time in India','datetime-local'],['end','End date and time in India (optional)','event-end'],['location','Venue and city'],['details','What to expect','area',700],['album','Event album','album',100],sample
   ]],
   posts:['Articles & highlights','Use a blank line between paragraphs. The first article appears first on the website.',[
@@ -265,7 +265,12 @@ function render() {
       }
       const copy=node('div','','description');
       const label=item.city||item.title||item.name||item.welcome||item[1]||'UPI and bank transfer';
-      const detail={locations:item.title,statistics:item[0],events:item.date?.replace('T',' ')+' IST · '+item.location,
+      let eventStatus='';
+      if(section==='events'&&!item.sample){
+        const end=Date.parse((item.end||item.date)+':00+05:30')+(item.end?0:3600000);
+        eventStatus=end<=Date.now()?'Past event · ':'Upcoming · ';
+      }
+      const detail={locations:item.title,statistics:item[0],events:eventStatus+item.date?.replace('T',' ')+' IST · '+item.location,
         documents:item.category+(item.file?' · PDF':' · By request'),photos:item[2]||'No album',pending:item[2]||'Awaiting approval',giving:(item.qr?'QR attached':'No QR')+' · '+(item.bank||'Bank transfer off'),volunteers:item.role,
         stories:item.emphasis,profile:item.email,quotes:item.quote,trustees:item.role,posts:item.category,programmes:item.text}[section];
       copy.append(node('strong',label),node('small',(item.sample?'Sample · ':'')+detail));

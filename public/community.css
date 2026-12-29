@@ -53,12 +53,15 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 .trustees svg{position:absolute;right:.7rem;bottom:5.4rem;background:#fbffe7;padding:.55rem;border-radius:50%;width:2.6rem;height:2.6rem}
 .trustees span{font:1.52rem/1.16 var(--head)}
 .trustees small{font:1rem Body,sans-serif}
+#volunteer-profiles{background:linear-gradient(125deg,#e6f0dd,#f2f6eb 65%,#f0f3e1)}
+#volunteer-profiles .section{padding-block:clamp(3rem,5vw,5rem)}
+#stories{padding-top:clamp(3.2rem,5vw,5rem)}
 #volunteer-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin:1.6rem 0 2.2rem}
 #volunteer-cards article {
   position: relative;
   min-width: 0;
   padding: clamp(1.35rem, 2.25vw, 2rem);
-  background: linear-gradient(140deg, #edf4e6, #f5f7ec);
+  background: #fffef8;
   border-radius: 1.25rem 1.25rem 1.25rem .2rem;
   overflow-wrap: anywhere;
 }
@@ -77,7 +80,7 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 #volunteer-cards h3{font-size:1.75rem;margin:.8rem 0}
 .volunteer-docs{
   display:flex;align-items:center;flex-wrap:wrap;gap:1rem;
-  padding:clamp(1.35rem,2.6vw,2.25rem);background:#eaf2dc;border-radius:1.25rem
+  padding:clamp(1.35rem,2.6vw,2.25rem);background:#d9e8cb;border-radius:1.25rem
 }
 .volunteer-docs div{flex:1 1 17rem}
 .volunteer-docs h3{font-size:1.9rem}
@@ -100,6 +103,10 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 #needs button{font-weight:700;text-align:left;padding:1.45rem 1.1rem;background:#ebf3e6;border-radius:16px 16px 16px 2px}
 #needs button:hover{background:#d3e8b8}
 #dates article{scroll-margin-top:1rem}
+#dates h2{margin:clamp(2rem,4vw,4rem) 0 1.5rem}
+#dates details{margin-top:.8rem}
+#dates summary{cursor:pointer;font-weight:700;color:var(--green)}
+#dates details p{margin-bottom:.7rem}
 #dates .activity-cover{width:clamp(100px,14vw,170px);aspect-ratio:1;object-fit:cover;border-radius:20px}
 #dates .text-link{margin-top:.65rem}
 #volunteer-cards .text-link{position:relative;z-index:1;margin-top:1rem}

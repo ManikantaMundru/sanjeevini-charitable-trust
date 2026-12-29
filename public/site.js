@@ -364,21 +364,26 @@ records('All');
 const dates=$('#dates');
 const indiaTime=value=>Date.parse(value+':00+05:30');
 const eventEnd=item=>item.end?indiaTime(item.end):indiaTime(item.date)+3600000;
-const upcoming=content.events.filter(e=>e.sample||eventEnd(e)>Date.now()).sort((a,b)=>Number(a.sample)-Number(b.sample)||a.date.localeCompare(b.date));
-upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
-const scheduled=upcoming.filter(item=>!item.sample);
-const opportunities=upcoming.filter(item=>item.sample);
-if(!scheduled.length){
+const now=Date.now();
+const byStart=(a,b)=>a.date.localeCompare(b.date);
+const confirmed=content.events.filter(item=>!item.sample);
+const upcoming=confirmed.filter(item=>eventEnd(item)>now).sort(byStart);
+const past=confirmed.filter(item=>eventEnd(item)<=now).sort((a,b)=>byStart(b,a));
+const opportunities=content.events.filter(item=>item.sample).sort(byStart);
+const listedEvents=[...upcoming,...past,...opportunities];
+listedEvents.forEach((e,i)=>e.id=e.id||'event-'+i);
+if(!upcoming.length){
   $('#events .eyebrow').textContent='Community activities';
-  $('#events h2').textContent='Ways to get involved';
+  $('#events h2').textContent=past.length?'Past events':'Ways to get involved';
 }
 const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
-for (const item of upcoming) {
+for (const item of listedEvents) {
+  if(upcoming.length && item===past[0])dates.append(element('h2','Past events'));
   const box=element('article');
   const copy=element('div');
   box.id=item.id;
   if(item.sample){
-    if(scheduled.length && item===opportunities[0])dates.append(element('h2','Ways to get involved'));
+    if(confirmed.length && item===opportunities[0])dates.append(element('h2','Ways to get involved'));
     const related=content.posts.find(post=>item.album && post.album===item.album);
     const cover=photo(related?.image||'children','');
     cover.className='activity-cover';
@@ -401,9 +406,19 @@ for (const item of upcoming) {
   const day=element('time');
   day.dateTime=date.toISOString();
   day.append(element('strong',format({day:'numeric'})),format({month:'short',year:'numeric'}));
-  copy.append(element('span',hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
+  const ended=eventEnd(item)<=now;
+  const venue=item.location.trim().replace(/\s*,\s*/g,', ');
+  const period=sameDay?format(dateOnly):format(dateOnly)+' – '+format(dateOnly,finish);
+  const paragraphs=item.details.split(/\n\s*\n/);
+  copy.append(element('span',(ended?period:hours)+' · '+venue,'eyebrow'),element('h3',item.title),
+    element('p',ended?paragraphs[0]:item.details));
+  if(ended && paragraphs.length>1){
+    const more=element('details');
+    more.append(element('summary','Event details'),...paragraphs.slice(1).map(text=>element('p',text)));
+    copy.append(more);
+  }
   const url=location.origin+'/#'+item.id;
-  const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(item.location));
+  const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(venue));
   map.target='_blank';
   map.rel='noopener noreferrer';
   const links=element('div','','event-links');
@@ -414,9 +429,18 @@ for (const item of upcoming) {
     }catch(e){if(e.name!=='AbortError')prompt('Copy this event link',url);}
   },'text-link');
   links.append(map,share);
-  if(item.album&&content.photos.some(a=>a[2]===item.album))links.append(action('View album',()=>{
+  const albumPhoto=item.album && content.photos.find(a=>a[2]===item.album);
+  if(albumPhoto)links.append(action('View album',()=>{
     gallery(item.album);location.hash='gallery';
   },'text-link'));
+  if(ended){
+    const cover=albumPhoto?photo(albumPhoto[0],''):day;
+    if(albumPhoto)cover.className='activity-cover';
+    copy.append(links);
+    box.append(cover,copy);
+    dates.append(box);
+    continue;
+  }
   const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
   const start=fmt(date),end=fmt(finish);
   const title=item.title;
@@ -449,7 +473,7 @@ for (const item of upcoming) {
   box.append(day,copy,controls);
   dates.append(box);
 }
-if(!upcoming.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
+if(!listedEvents.length) dates.append(action('Ask about the next event',()=>ask('Upcoming events','Please let me know about upcoming activities.'),'text-link'));
 for (const [value, name] of figures) {
   const stat = element('div');
   stat.append(element('dt', name), element('dd', String(value)));
@@ -547,7 +571,7 @@ function gallery(album=''){
   draw(false);
 }
 gallery();
-if(upcoming.some(e=>'#'+e.id===location.hash))document.getElementById(location.hash.slice(1)).scrollIntoView();
+if(listedEvents.some(e=>'#'+e.id===location.hash))document.getElementById(location.hash.slice(1)).scrollIntoView();
 all('[data-photo]').forEach(button => button.onclick = () => showPhoto(current + Number(button.dataset.photo)));
 $('#lightbox').onkeydown = event => {
   if (event.key === 'ArrowRight') showPhoto(current + 1);
