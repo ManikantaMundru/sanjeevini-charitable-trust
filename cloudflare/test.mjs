@@ -81,6 +81,21 @@ assert.equal((await visit('admin','/admin')).status,403);
 assert.equal((await visit('admin','/admin',member)).status,403);
 assert.equal((await visit('admin','/admin',owner)).status,200);
 assert.equal((await visit('unknown','/')).status,404);
+const canonical='https://www.sanjeevinicharitabletrust.in/';
+for(const method of ['GET','HEAD']){
+  const redirect=await production.fetch(new Request('https://sanjeevinicharitabletrust.in/?ref=home',{method}),live);
+  assert.equal(redirect.status,301);
+  assert.equal(redirect.headers.get('location'),canonical+'?ref=home');
+}
+assert.equal((await visit('www','/homepage.html?ref=home')).headers.get('location'),canonical+'?ref=home');
+assert.equal((await visit('www','/optimized/meadow.webp')).headers.get('cache-control'),'public, max-age=86400');
+assert.equal((await visit('www','/')).headers.get('x-robots-tag'),null);
+for(const page of [await visit('admin','/optimized/meadow.webp',owner),await visit('www','/?preview=1'),await visit('www','/?account=1')]){
+  assert.match(page.headers.get('cache-control'),/no-store/);
+  assert.match(page.headers.get('x-robots-tag'),/noindex/);
+}
+assert.equal((await visit('www','/api/office/email-check',owner)).status,403);
+assert.equal((await request('/api/office/email-check',member)).status,403);
 // Only the staging owner can open setup. Never accept an unapproved audience.
 const setup='/admin/setup/'+ 'a'.repeat(64);
 assert.equal((await request(setup)).status,403);
@@ -135,3 +150,5 @@ console.log('Private preview, signed identities, roles, assets and API checks pa
 await import('./transfers.test.mjs');
 await import('./payments.test.mjs');
 await import('./import.test.mjs');
+
+await import('./public.test.mjs');

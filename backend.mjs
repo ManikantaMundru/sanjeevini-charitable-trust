@@ -1,4 +1,5 @@
 import {statistics,register,verifyOrder,webhook} from './payments.mjs';
+import { mailEnabled, queueOfficeCheck } from './ledger.mjs';
 import { manageTransfers } from './transfers.mjs';
 import { community, throttle } from './community.mjs';
 // The hosting gateway supplies the identity. Never trust identity from the browser body.
@@ -131,6 +132,13 @@ export async function handle(request, env, user) {
   if (method !== 'GET' && (request.headers.get('x-trust-request') !== '1' ||
       (request.headers.has('origin') && request.headers.get('origin') !== url.origin))) return problem('Reload the site and try again.',403);
   try {
+    if (path === '/api/office/email-check') {
+      if (!editor) return problem('Owner access required.', 403);
+      if (method !== 'POST') return problem('Unsupported action.', 405);
+      if (!mailEnabled(env)) return problem('Configure the sender and Resend key first.', 503);
+      const queued = await queueOfficeCheck(env);
+      return json({queued}, queued ? 202 : 200);
+    }
     if(path==='/api/office/statistics'||path==='/api/office/donations'){
       if(!editor)return problem('Owner access required.',403);
       if(method!=='GET')return problem('Unsupported action.',405);

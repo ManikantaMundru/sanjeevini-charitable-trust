@@ -121,6 +121,28 @@ try{
   const messages=db.prepare("SELECT payload FROM mail_queue WHERE id LIKE 'request-%'").all();
   assert.equal(messages.length,2);
   assert.ok(messages.every(m=>!m.payload.includes(application.note)));
+  const path='office/email-check';
+  await deliverMail(env); // Flush the prior refund and application fixtures.
+  env.STAGING=false; // Exercise direct addressing with the mocked transport.
+  assert.equal((await call(path,null,{})).status,403);
+  assert.equal((await call(path,donor,{})).status,403);
+  assert.equal((await call(path,owner)).status,405);
+  assert.equal((await call(path,owner,{},{origin:'https://other.invalid'})).status,403);
+  const now=Date.now;
+  try{
+    const fixed=now();
+    Date.now=()=>fixed;
+    const check=await call(path,owner,{to:'untrusted@example.invalid',subject:'ignored'});
+    assert.equal(check.status,202);
+    assert.deepEqual(await check.json(),{queued:true});
+    assert.deepEqual(await (await call(path,owner,{})).json(),{queued:false});
+    const checks=db.prepare("SELECT payload FROM mail_queue WHERE id LIKE 'office-check-%'").all();
+    assert.equal(checks.length,1);
+    assert.deepEqual(JSON.parse(checks[0].payload).to,[owner.email]);
+    assert.doesNotMatch(checks[0].payload,/untrusted|ignored/);
+    await deliverMail(env);
+    assert.equal(mail.filter(item=>item.subject.includes('Email delivery check')).length,1);
+  }finally{Date.now=now;}
   console.log('Checkout, webhook, recovery, refunds, receipts, mail, statistics and isolation checks passed.');
 }finally{
   globalThis.fetch=original;

@@ -1,6 +1,27 @@
 'use strict';
-const imageURL = name => name.startsWith('/api/files/') ? name : '/images/' + name + ({malleswari:'.png',pranay:'.jpeg'}[name] || '.jpg');
+const optimizedImages = new Set([
+  'meadow', 'learning', 'meals', 'hmvijaykumar', 'malleswari', 'radha', 'pranay',
+  'children', 'circle', 'gathering', 'distribution', 'hall', 'meeting', 'forest', 'sunset', 'india'
+]);
+function imageURL(name) {
+  if (name.startsWith('/api/files/')) return name;
+  return optimizedImages.has(name) ? '/optimized/' + name + '.webp' : '/images/' + name + '.jpg';
+}
+
+// Keep the uploaded file title editable in the office. Public captions should
+// describe the album instead of exposing camera IDs or screenshot timestamps.
+function galleryCaption([, caption, album], index) {
+  const label = (caption || '').trim();
+  const generated = /^(?:(?:screen\s*shot|screen\s*recording|whatsapp (?:image|photo))\s+\d{4}\b|(?:img|dscf?|pxl|image|photo)[ _-]*\d{3,}|\d{8}[ _-]\d{6})/i;
+  if (label && !generated.test(label)) return label;
+  const group = album?.trim();
+  return (group && !generated.test(group) ? group : 'Sanjeevini') + ' · Photo ' + (index + 1);
+}
 const preview = new URLSearchParams(location.search).has('preview');
+// Let a visitor open and close the dialog while site content is loading.
+const accountDialog = document.getElementById('account');
+document.getElementById('account-button').onclick = () => accountDialog.showModal();
+accountDialog.querySelector('.close').onclick = () => accountDialog.close();
 async function start() {
   let data = content;
   try {
@@ -23,6 +44,7 @@ async function start() {
 start();
 
 function render(content) {
+const galleryPhotos = content.photos.map((entry,index) => [entry[0], galleryCaption(entry,index), entry[2]]);
 const motion = createSiteMotion();
 const profile = content.profile[0];
 
@@ -37,6 +59,7 @@ function element(tag, text, className) {
 function photo(name, description) {
   const img = new Image();
   img.loading = 'lazy';
+  img.decoding = 'async';
   img.alt = description;
   img.src = imageURL(name);
   return img;
@@ -111,6 +134,11 @@ content.stories.forEach((entry,i)=>{
   // Keep the initial landscape in place while the published copy loads.
   const img=originals[i] || photo(entry.image,'');
   const url=imageURL(entry.image);
+  // Admins can replace the default hero. An old srcset would override the new src.
+  if (entry.image !== 'meadow') {
+    img.removeAttribute('srcset');
+    img.removeAttribute('sizes');
+  }
   if (img.src!==new URL(url,location.href).href) img.src=url;
   if (!originals[i]) scenes.append(img);
   const b=action('',()=>showSlide(i));
@@ -396,7 +424,7 @@ function showArticle(post) {
   const album=$('#post-album');
   album.replaceChildren();
   if(post.album){
-    const photos=content.photos.filter(a=>a[2]===post.album);
+    const photos=galleryPhotos.filter(a=>a[2]===post.album);
     if(photos.length)album.append(element('h3','Event photos · '+post.album));
     for(const [id,caption] of photos){
       const figure=element('figure');
@@ -453,7 +481,7 @@ function gallery(album=''){
     b.setAttribute('aria-pressed',String(name===album));
     filters.append(b);
   }
-  visiblePhotos=content.photos.filter(a=>!album||a[2]===album);
+  visiblePhotos=galleryPhotos.filter(a=>!album||a[2]===album);
   function draw(expanded, initial = false){
     motion.clear(box);
     visiblePhotos.slice(0,expanded?visiblePhotos.length:4).forEach(([id,caption],i)=>{

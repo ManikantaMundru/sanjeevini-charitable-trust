@@ -19,6 +19,8 @@ function link(label,href) {
 }
 function picture(id) {
   const img=new Image();
+  img.loading='lazy';
+  img.decoding='async';
   img.src=id.startsWith('/') ? id : '/images/'+id+({pranay:'.jpeg',malleswari:'.png'}[id]||'.jpg');
   img.alt='';
   return img;
@@ -91,11 +93,13 @@ const historyStack=[];
 const dirty=()=>data && saved!==JSON.stringify(data);
 const countSamples=()=>examples.reduce((n,k)=>n+data[k].filter(a=>a.sample).length,0);
 function status(text='') { $('status').textContent=text; }
+const productionOffice=location.hostname==='admin.sanjeevinicharitabletrust.in';
+if(productionOffice)document.querySelector('.open-site').href='https://www.sanjeevinicharitabletrust.in/';
 function toolbar() {
   const changed=dirty();
   $('state').textContent=busy?'Saving…':changed?'Unsaved changes':conflict?'Older draft available':
     JSON.stringify(live)===saved?'Up to date':'Draft saved';
-  $('storage').textContent='Private site · Owner access';
+  $('storage').textContent=productionOffice?'Production · Owner access':'Private site · Owner access';
   $('undo').disabled=busy||!historyStack.length;
   $('publish').disabled=busy||!data||(revision!=='initial'&&JSON.stringify({...data,pending:[]})===JSON.stringify(live));
   $('preview').href=draftRevision==='initial'&&!dirty()?'/':'/?preview=1';

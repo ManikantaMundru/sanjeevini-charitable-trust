@@ -23,12 +23,12 @@ button:disabled{cursor:progress;opacity:.58}
 .region .cities button{font-size:.92rem;padding:.44rem .92rem}
 .place .eyebrow{font-size:.77rem;margin-bottom:.48rem}
 .stats{grid-template-columns:repeat(var(--total),1fr);text-align:center;margin-bottom:0;border:0}
-.impact-results{background:linear-gradient(110deg,#083f29ed,#245c2bc9),url('/images/forest.jpg') center 67%/cover;color:#fff;margin-top:4.2rem;padding:.9rem 0 2rem;border-radius:28px}
+.impact-results{background:linear-gradient(110deg,#083f29ed,#245c2bc9),url('/optimized/forest.webp') center 67%/cover;color:#fff;margin-top:4.2rem;padding:.9rem 0 2rem;border-radius:28px}
 .impact-results .source{color:#e0eadd;padding-inline:1rem}
 .impact-results .stats{margin:0;padding-inline:1rem}
 .impact-results dd{color:#eff6ce}
 .impact-results div+div{border-color:#e4efc863}
-.panorama{background:linear-gradient(#092e22ab,#08281ccc),url('/images/sunset.jpg') center 58%/cover;text-align:center;color:#fff;padding:clamp(4rem,6.7vw,7rem) 0}
+.panorama{background:linear-gradient(#092e22ab,#08281ccc),url('/optimized/sunset.webp') center 58%/cover;text-align:center;color:#fff;padding:clamp(4rem,6.7vw,7rem) 0}
 .panorama h2{font:700 .86rem Body,sans-serif;text-transform:uppercase;letter-spacing:.17em;color:#e5f6ae}
 .panorama figure{max-width:880px;margin:1.6rem auto}
 .panorama blockquote{font:italic 400 clamp(1.72rem,2.85vw,2.88rem)/1.22 var(--head);letter-spacing:-.02em;margin:0;text-wrap:balance}
@@ -52,7 +52,7 @@ button:disabled{cursor:progress;opacity:.58}
 .paper{width:31px;height:39px;border:2px solid var(--green);border-radius:5px;position:relative;color:var(--green);font-size:.72rem;font-weight:700;text-align:center;padding-top:15px}
 .paper:before{content:"";position:absolute;right:-2px;top:-2px;width:10px;height:10px;background:linear-gradient(45deg,#c7ddb7 45%,#175439 46% 59%,#fafcf7 60%);border:solid var(--green);border-width:0 0 2px 2px}
 .paper:empty:after{content:"";position:absolute;height:2px;left:5px;right:5px;top:19px;background:var(--green);box-shadow:0 6px var(--green)}
-#contact{background:linear-gradient(95deg,#082c20f2,#113a26b5 49%,#072d1f50),url('/images/forest.jpg') center 50%/cover}
+#contact{background:linear-gradient(95deg,#082c20f2,#113a26b5 49%,#072d1f50),url('/optimized/forest.webp') center 50%/cover}
 #contact .contact{align-items:center;gap:7%}
 #contact address{padding:1.5rem 0;border:0;gap:.8rem}
 .panel{background:#fffff7f5;color:var(--forest);backdrop-filter:blur(16px);padding:clamp(1.5rem,3vw,3rem);border-radius:24px;box-shadow:0 12px 45px #00130724}

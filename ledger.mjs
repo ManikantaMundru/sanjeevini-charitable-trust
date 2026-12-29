@@ -58,9 +58,18 @@ export async function enqueue(env,id,to,subject,text,html){
     subject:(env.STAGING?'[TEST] ':'')+subject,
     text, ...(html?{html}:{})
   };
-  await sql(env,'INSERT OR IGNORE INTO mail_queue(id,payload,created) VALUES (?,?,?)',
+  return sql(env,'INSERT OR IGNORE INTO mail_queue(id,payload,created) VALUES (?,?,?)',
     id,JSON.stringify(message),Date.now()).run();
 }
+// Fixed recipient and contents. Repeated clicks in a five-minute window
+// share one queue entry and one Resend idempotency key.
+export async function queueOfficeCheck(env, now = Date.now()) {
+  const id = 'office-check-' + Math.floor(now / 300000);
+  const result = await enqueue(env, id, env.TRUST_EDITOR_EMAIL, 'Sanjeevini · Email delivery check',
+    'This is a delivery check requested from the Sanjeevini trust office. No donation or application was created.');
+  return Boolean(result?.meta?.changes);
+}
+
 export async function notifyRequest(env,item,created){
   if(!mailEnabled(env))return;
   const ref=item.id.slice(0,8);

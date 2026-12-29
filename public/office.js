@@ -455,6 +455,25 @@ async function officeStats(body){
       service.append(node('strong','Service settings'),
         node('p','Razorpay checkout · '+(settings.razorpay?'Configured':'Keys needed')+' · Webhook secret '+(settings.webhook?'set':'missing')),
         node('p',settings.email?'Email configured · '+mail.queued+' pending, including '+mail.failed+' failed'+(settings.staging?' · Test delivery to owner only':''):'Email setup needed · Add a sender and Resend key.'));
+      if (settings.email) {
+        const feedback = node('p');
+        feedback.setAttribute('role','status');
+        const check = button('Send test email to trust inbox', async () => {
+          check.disabled = true;
+          feedback.textContent = 'Requesting a delivery check…';
+          try {
+            const result = await api('office/email-check','POST',{});
+            feedback.textContent = result.queued
+              ? 'Queued. Check the trust inbox and spam folder for “Sanjeevini · Email delivery check”.'
+              : 'A check was already requested. Check the trust inbox or retry in five minutes.';
+          } catch (error) {
+            feedback.textContent = error.message;
+          } finally {
+            check.disabled = false;
+          }
+        }, 'text-link');
+        service.append(check, feedback);
+      }
       if(settings.canImport&&revision==='initial'&&draftRevision==='initial'){
         service.append(button('Import published staging content as a draft',async()=>{
           if(dirty()||busy)return status('Reload before importing. Unsaved changes would be lost.');

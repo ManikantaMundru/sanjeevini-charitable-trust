@@ -63,7 +63,11 @@ await cp('../public', assets, { recursive: true });
 // Stop an incomplete checkout before it can replace a working preview.
 const required = [
   'styles.css', 'sections.css', 'community.css', 'motion.css', 'editor.css',
-  'site.js', 'community.js', 'content.js', 'editor.js', 'office.js', 'tree.svg'
+  'site.js', 'community.js', 'content.js', 'editor.js', 'office.js', 'tree.svg',
+  'flourish.svg', 'robots.txt', 'sitemap.xml', 'optimized/landscape.jpg',
+  ...['meadow', 'meadow-small', 'forest', 'sunset', 'india', 'learning', 'meals',
+    'hmvijaykumar', 'malleswari', 'radha', 'pranay', 'children', 'circle', 'gathering',
+    'distribution', 'hall', 'meeting'].map(name => 'optimized/' + name + '.webp')
 ];
 for (const file of required) {
   await access(assets+'/' + file);

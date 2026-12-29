@@ -77,7 +77,7 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 #volunteer-cards h3{font-size:1.75rem;margin:.8rem 0}
 #volunteer-profiles .pathways{border-radius:15px}
 #volunteers .btn{display:inline-flex;margin:0 .45rem .6rem 0}
-#celebrate{background:linear-gradient(90deg,#062e23ef,#153b2ec7 43%,#153b2e22),url(/images/sunset.jpg) center 60%/cover;color:white}
+#celebrate{background:linear-gradient(90deg,#062e23ef,#153b2ec7 43%,#153b2e22),url(/optimized/sunset.webp) center 60%/cover;color:white}
 #celebrate .eyebrow{color:#e8ffb1}
 #celebrate p{color:white;max-width:47ch;margin-bottom:2rem}
 #support{display:grid;grid-template-columns:1fr 1.2fr;gap:8%;align-items:center}

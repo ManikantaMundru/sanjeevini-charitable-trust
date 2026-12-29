@@ -110,7 +110,7 @@ article p{font-size:1.02rem;margin:.85rem auto 1rem;max-width:32ch}
 #photos button{display:block;overflow:hidden;border-radius:18px;position:relative;cursor:zoom-in}
 #photos img{width:100%;aspect-ratio:1.15;object-fit:cover;transition:transform .4s}
 #photos button:hover img{transform:scale(1.045)}
-#contact{background:linear-gradient(90deg,#0c3929fa,#0f3c29da),url(images/meadow.jpg) center 30%/cover;color:var(--light)}
+#contact{background:linear-gradient(90deg,#0c3929fa,#0f3c29da),url(/optimized/meadow.webp) center 30%/cover;color:var(--light)}
 .contact p{color:#f0f4e9}
 .contact address{font-style:normal;display:grid;gap:1.25rem;padding:1rem 0 1rem 14%;border-left:1px solid #ffffff4d;overflow-wrap:anywhere}
 address a,.trustees a{display:flex;gap:1rem;align-items:center}
@@ -184,7 +184,7 @@ nav{gap:clamp(1rem,2vw,2.3rem)}
 .stats div+div{border-left:1px solid var(--line)}
 .stats dd{font:400 clamp(2.35rem,4.5vw,4.5rem)/1 var(--head);color:var(--green);margin:0}
 .source{text-align:center;color:#526858;font-size:.87rem}
-.landscape{background:linear-gradient(90deg,#052416e8, #0925159c 45%, #07221624),url(images/forest.jpg) center 53%/cover;color:var(--light);padding-block:clamp(4rem,8vw,9rem)}
+.landscape{background:linear-gradient(90deg,#052416e8, #0925159c 45%, #07221624),url(/optimized/forest.webp) center 53%/cover;color:var(--light);padding-block:clamp(4rem,8vw,9rem)}
 .landscape .eyebrow{color:#e1efad}
 .landscape p{margin:1.1rem 0 1.7rem;max-width:29em;color:white}
 #posts{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}

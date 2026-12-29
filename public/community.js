@@ -49,7 +49,7 @@ function giftCard(donation){
 function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}){
   const el=id=>document.getElementById(id);
   const dashboard=el('dashboard');
-  let auth,sdk,member={},authError='';
+  let auth,sdk,member={},authError='',initializing=true;
   const needs=['Medical assistance','Educational sponsorship','Financial assistance','Emergency relief','Food and essential supplies','Disability support'];
   const topics={
     'Event registration':[],
@@ -363,10 +363,21 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   function login(){
     dashboard.replaceChildren(element('h2','Your account'),element('p','Track requests and donations, save receipts and manage your profile. You can browse and donate without signing in.'));
     const status=element('p',authError,'note');
+    status.setAttribute('role','status');
     if(auth){
       const google=action('Continue with Google',async()=>{
+        google.disabled=true;
+        status.textContent='Continue in the Google window…';
         try{await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());await refresh();}
-        catch{status.textContent='Google sign-in did not finish. Please retry.';}
+        catch(error){
+          const hints={
+            'auth/popup-blocked':'Allow pop-ups for this site, then try again.',
+            'auth/popup-closed-by-user':'Sign-in cancelled. You can try again whenever you’re ready.',
+            'auth/unauthorized-domain':'Google sign-in is unavailable on this domain. Please contact the trust.',
+            'auth/network-request-failed':'Check your connection and try again.'
+          };
+          status.textContent=hints[error.code]||'Google sign-in did not finish. Please try again.';
+        }finally{google.disabled=false;}
       },'btn');
       const email=element('input');
       Object.assign(email,{type:'email',required:true,placeholder:'you@example.com',autocomplete:'email'});
@@ -469,9 +480,11 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
       }
       if(firebase&&!preview){
         const root='https://www.gstatic.com/firebasejs/11.10.0/';
-        const {initializeApp}=await import(root+'firebase-app.js');
-        sdk=await import(root+'firebase-auth.js');
-        auth=sdk.getAuth(initializeApp(firebase));
+        const [app,authModule]=await Promise.all([
+          import(root+'firebase-app.js'),import(root+'firebase-auth.js')
+        ]);
+        sdk=authModule;
+        auth=sdk.getAuth(app.initializeApp(firebase));
         await auth.authStateReady();
         if(sdk.isSignInWithEmailLink(auth,location.href)){
           const email=localStorage.getItem('trust-sign-in')||prompt('Confirm your email address');
@@ -483,10 +496,16 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
     }catch{
       if(online.textContent==='Loading payment options…')online.textContent='Could not load checkout. Refresh the page or use UPI or bank transfer.';
       authError='Additional sign-in methods are unavailable. Please retry later.';}
-    await refresh();
-    if(new URLSearchParams(location.search).has('account'))openDialog('account');
+    // With Firebase configured the server has no member session until we send a token.
+    if(auth&&!auth.currentUser)login();
+    else await refresh();
+    initializing=false;
+    if(new URLSearchParams(location.search).has('account')&&!el('account').open)openDialog('account');
   }
-  el('account-button').onclick=()=>{openDialog('account');refresh();};
+  el('account-button').onclick=()=>{
+    openDialog('account');
+    if(!initializing&&(!auth||auth.currentUser||member.identity))refresh();
+  };
   setup();
   return {apply,api};
 }

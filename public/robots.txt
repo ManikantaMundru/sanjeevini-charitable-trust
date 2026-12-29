@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /editor.html
+Disallow: /api/office/
+Disallow: /api/draft
+Disallow: /api/member
+Disallow: /api/requests
+Disallow: /api/transfers
+Disallow: /api/inbox
+Disallow: /api/giving/
+Disallow: /api/razorpay/
+Disallow: /*?preview=
+Disallow: /*?account=
+
+Sitemap: https://www.sanjeevinicharitabletrust.in/sitemap.xml

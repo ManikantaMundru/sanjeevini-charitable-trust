@@ -82,9 +82,12 @@ export async function serve(request,bindings,ctx,production=false) {
     let user=null;
     if(publicSite){
       if(!['sanjeevinicharitabletrust.in','www.sanjeevinicharitabletrust.in'].includes(url.hostname))return new Response('Unknown host',{status:404});
-      if(url.hostname==='sanjeevinicharitabletrust.in'&&request.method==='GET'){
-        url.hostname='www.sanjeevinicharitabletrust.in';
-        return Response.redirect(url.href,302);
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        if (url.hostname === 'sanjeevinicharitabletrust.in' || path === '/homepage.html') {
+          url.hostname = 'www.sanjeevinicharitabletrust.in';
+          if (path === '/homepage.html') url.pathname = '/';
+          return Response.redirect(url.href, 301);
+        }
       }
       if(['/admin','/admin/','/editor.html'].includes(path))return Response.redirect('https://admin.sanjeevinicharitabletrust.in/admin',302);
       if(env.PUBLIC_ENABLED!=='yes'&&path!=='/api/razorpay/webhook')return closed(503,'NOT-OPEN','The site is being prepared.');
@@ -121,8 +124,14 @@ export async function serve(request,bindings,ctx,production=false) {
     if (path === '/') url.pathname = '/homepage.html';
     const asset = await env.ASSETS.fetch(new Request(url, request));
     const response = new Response(asset.body, asset);
-    response.headers.set('Cache-Control', 'private, no-store');
-    if(!publicSite)response.headers.set('X-Robots-Tag','noindex, nofollow');
+    // Cache only bundled public artwork and fonts. Never cache private office
+    // pages, editable data, proof uploads, or authenticated responses here.
+    const staticFile = /^\/(?:optimized\/[\w-]+\.(?:webp|jpg)|fonts\/[\w-]+\.ttf|(?:flourish|tree)\.svg)$/.test(path);
+    const cacheable = publicSite && staticFile && !url.search && asset.status === 200;
+    response.headers.set('Cache-Control', cacheable ? 'public, max-age=86400' : 'private, no-store');
+    if (!publicSite || url.searchParams.has('preview') || url.searchParams.has('account')) {
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    }
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'");
     return response;
