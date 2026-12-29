@@ -85,6 +85,10 @@ header nav{white-space:nowrap;gap:clamp(.75rem,1.3vw,1.4rem)}
 #needs button{font-weight:700;text-align:left;padding:1.45rem 1.1rem;background:#ebf3e6;border-radius:16px 16px 16px 2px}
 #needs button:hover{background:#d3e8b8}
 #dates article{scroll-margin-top:1rem}
+#dates .activity-cover{width:clamp(100px,14vw,170px);aspect-ratio:1;object-fit:cover;border-radius:20px}
+#dates .text-link{margin-top:.65rem}
+#volunteer-cards .text-link{position:relative;z-index:1;margin-top:1rem}
+@media(max-width:800px){#dates .activity-cover{width:68px;border-radius:14px}}
 #dates .event-links{justify-content:flex-start;gap:.1rem 1rem}
 #dates .event-links a,#dates .event-links button{font-size:.95rem;margin-top:.45rem}
 #dates .event-actions{max-width:250px}

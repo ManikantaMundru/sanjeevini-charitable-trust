@@ -112,9 +112,14 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   document.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>apply(b.dataset.request));
   for(const need of needs)el('needs').append(action(need,()=>apply('Assistance',need)));
   el('volunteer-list').hidden=!content.volunteers?.length;
+  if(content.volunteers?.some(entry=>entry.sample)){
+    el('volunteer-list').querySelector('h2').textContent=content.volunteers.every(entry=>entry.sample)
+      ? 'Volunteer roles' : 'Our volunteers and their roles';
+  }
   for(const entry of content.volunteers||[]){
     const card=element('article');
-    card.append(element('span',(entry.sample?'Example profile · ':'')+entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
+    card.append(element('span',entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
+    if(entry.sample)card.append(action('Volunteer with us',()=>apply('Volunteer',entry.name+' · '+entry.role),'text-link'));
     el('volunteer-cards').append(card);
   }
   const pay=content.giving?.[0]||{};

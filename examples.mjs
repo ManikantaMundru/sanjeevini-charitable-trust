@@ -6,9 +6,9 @@ const examples = {
       "id": "sunday-breakfast",
       "album": "Community meals",
       "title": "Sunday breakfast service",
-      "location": "Jayanagar, Bengaluru",
+      "location": "Bengaluru",
       "date": "2027-01-17T08:00",
-      "details": "A Sunday kitchen team could set out breakfast, serve the first round of idlis and pack portions for neighbours who cannot make the trip. New volunteers could start at the water table.",
+      "details": "Help set the tables, serve warm idlis and pack breakfast for neighbours who can’t join us in person. If it’s your first morning in the kitchen, the water table is a good place to start.",
       "sample": true,
       "exampleId": "breakfast",
       "end": "2027-01-17T10:00"
@@ -17,9 +17,9 @@ const examples = {
       "id": "read-together",
       "album": "Reading circle",
       "title": "Read together",
-      "location": "Kuvempunagar, Mysuru",
+      "location": "Mysuru",
       "date": "2027-02-06T10:30",
-      "details": "A morning of Kannada and English stories in small groups. Children could pick a favourite character, draw a new ending and take home a bookmark they made with a reading partner.",
+      "details": "Bring a favourite Kannada or English storybook. Take turns reading with a small group, then invite each child to draw a different ending on a bookmark to take home.",
       "sample": true,
       "exampleId": "reading",
       "end": "2027-02-06T12:00"
@@ -63,23 +63,23 @@ const examples = {
       "body": [
         "The courtyard filled up slowly. A few people marked out the centre of the rangoli while others sorted flowers by colour. Children took turns adding petals to the outer edge.",
         "As the lamps came out, everyone stepped back to see the pattern as a whole. Some families had come together, while others met for the first time over a tray of flowers.",
-        "The most useful invitation of the evening was a simple one. Would you like to help finish this corner? It gave even the newest arrivals a place in the circle."
+        "The easiest way to invite someone into the circle was to leave a little room beside you and ask, “Would you like to help finish this corner?”"
       ],
       "exampleId": "rangoli"
     }
   ],
   "volunteers": [
     {
-      "name": "Ananya Rao",
-      "role": "Reading mentor · Mysuru",
-      "bio": "Ananya folds a sheet of paper into a little book. Each child draws a scene, then tells her what to write underneath in Kannada or English. At the end of the morning, the children read their books to one another.",
+      "name": "Reading mentor",
+      "role": "Education · Mysuru",
+      "bio": "Fold a sheet of paper into a little book and let a child draw the first scene. Write down the words they choose in Kannada or English. Then swap places and let them read the story to you.",
       "sample": true,
       "exampleId": "mentor"
     },
     {
-      "name": "Kiran Shetty",
-      "role": "Community kitchen · Bengaluru",
-      "bio": "Kiran learned to serve breakfast by pouring water alongside a regular volunteer. Now he pairs each newcomer with a kitchen teammate and keeps an eye out for anyone who needs a seat in the shade.",
+      "name": "Kitchen volunteer",
+      "role": "Community meals · Bengaluru",
+      "bio": "There’s a place for you even if you’ve never cooked for a crowd. Start by filling water jugs, laying out banana leaves or helping someone find a seat in the shade.",
       "sample": true,
       "exampleId": "kitchen"
     }
@@ -110,8 +110,19 @@ const keys = {events:'title', posts:'title', volunteers:'name', locations:'city'
 const normalized = value => String(value || '').trim().toLowerCase();
 
 export function withExamples(data) {
-  if (!data || data.examplesVersion) return data;
-  const result = {...data, examplesVersion:1};
+  if (!data || data.examplesVersion >= 2) return data;
+  // If the initial profiles were already saved, switch the two stock names
+  // to role descriptions. Keep owner-written profiles and removed rows intact.
+  if (data.examplesVersion === 1) {
+    const volunteers = (data.volunteers || []).map(row => {
+      if (!row.sample) return row;
+      const index = examples.volunteers.findIndex(item => item.exampleId === row.exampleId);
+      if (index === -1 || row.name !== ['Ananya Rao','Kiran Shetty'][index]) return row;
+      return structuredClone(examples.volunteers[index]);
+    });
+    return {...data, volunteers, examplesVersion:2};
+  }
+  const result = {...data, examplesVersion:2};
   for (const [section, field] of Object.entries(keys)) {
     const rows = result[section] = [...(data[section] || [])];
     for (const entry of examples[section]) {

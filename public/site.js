@@ -103,13 +103,16 @@ for(const a of all('a[href^="tel:"], a[href^="mailto:sanjeevinicharitabletrusts"
     if(a.textContent.includes('@')) a.lastChild.textContent=profile.email;
   } else a.href='https://wa.me/'+number;
 }
-$('.hero .eyebrow').replaceChildren($('.hero .eyebrow svg'), profile.welcome);
+$('.hero .eyebrow').replaceChildren($('.hero .eyebrow svg'), profile.welcome.replace(/\bKarnatakaa\b/gi,'Karnataka'));
 $('.story h2').replaceChildren(profile.heading,element('br'),element('em',profile.emphasis));
 all('.story p').forEach((p,i)=>p.textContent=i?profile.about:profile.intro);
 $('#contact-copy').textContent=profile.contact;
 $('#donate p').textContent=profile.appeal;
 $('#impact .source').textContent=content.statisticsNote;
-if (!content.locations.some(c=>c.sample)) $('.region > p').textContent='Choose a pin or a city to explore local activities.';
+if (content.locations.some(c=>c.sample)) {
+  $('.region h2').textContent='Across communities';
+  $('.region > p').textContent='Explore local activities and ideas for new projects. The lighter pins show where you could help start something new.';
+} else $('.region > p').textContent='Choose a pin or a city to explore local activities.';
 const trusteeCard=$('.trustees a');
 $('.trustees').replaceChildren(...content.trustees.map(person=>{
   const card=trusteeCard.cloneNode(true);
@@ -277,7 +280,7 @@ const cityList=$('.region .cities');
 cityList.replaceChildren();
 content.locations.forEach((city,i)=>{
   const pin=action('',()=>selectCity(i),'marker');
-  pin.setAttribute('aria-label','Explore '+city.city+(city.sample?' (sample)':''));
+  pin.setAttribute('aria-label','Explore '+city.city+(city.sample?' project idea':''));
   pin.style.left=city.x+'%';
   pin.style.top=city.y+'%';
   pin.dataset.city=i;
@@ -285,16 +288,16 @@ content.locations.forEach((city,i)=>{
   pin.classList.toggle('west',city.x>52);
   pin.classList.toggle('example',city.sample);
   $('.map').append(pin);
-  const button=action(city.city+(city.sample?' · Example':''),()=>selectCity(i));
+  const button=action(city.city,()=>selectCity(i));
   button.dataset.city=i;
-  if(city.sample) button.setAttribute('aria-label',city.city+' (sample)');
+  if(city.sample) button.setAttribute('aria-label',city.city+' project idea');
   cityList.append(button);
 });
 let selectedCity;
 function selectCity(i){
   const place=content.locations[i];
   all('[data-city]').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.city===i)));
-  $('.place .eyebrow').textContent=place.city + (place.sample?' · Sample location':'');
+  $('.place .eyebrow').textContent=place.city + (place.sample?' · Project idea':'');
   $('.place h3').textContent=place.title;
   $('.place p').textContent=place.text;
   if (selectedCity!==undefined && selectedCity!==i) motion.swap($('.place'));
@@ -343,14 +346,32 @@ records('All');
 const dates=$('#dates');
 const indiaTime=value=>Date.parse(value+':00+05:30');
 const eventEnd=item=>item.end?indiaTime(item.end):indiaTime(item.date)+3600000;
-const upcoming=content.events.filter(e=>eventEnd(e)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
+const upcoming=content.events.filter(e=>e.sample||eventEnd(e)>Date.now()).sort((a,b)=>Number(a.sample)-Number(b.sample)||a.date.localeCompare(b.date));
 upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
-if(upcoming.length && upcoming.every(item=>item.sample)) {
-  $('#events h2').textContent='Event ideas';
-  dates.before(element('p','These dates are examples. We’ll post confirmed activities here when registration opens.','note'));
+if(upcoming.some(item=>item.sample)) {
+  $('#events h2').textContent='Community events';
+  if(upcoming.every(item=>item.sample)) {
+    dates.before(element('p','Choose an activity and tell us when you’re free. We’ll be in touch when the next date is confirmed.','note'));
+  }
 }
 const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
 for (const item of upcoming) {
+  const box=element('article');
+  const copy=element('div');
+  box.id=item.id;
+  if(item.sample){
+    const related=content.posts.find(post=>item.album && post.album===item.album);
+    const cover=photo(related?.image||'children','');
+    cover.className='activity-cover';
+    copy.append(element('span',item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
+    if(related)copy.append(action('Read “'+related.title+'”',()=>showArticle(related),'text-link'));
+    const actions=element('div',null,'event-actions');
+    actions.append(action('Get involved',()=>memberUI.apply('Volunteer',item.title+' · '+item.location),'btn'),
+      element('span','Ask about the next date','sample-note'));
+    box.append(cover,copy,actions);
+    dates.append(box);
+    continue;
+  }
   const date=new Date(indiaTime(item.date));
   const finish=new Date(eventEnd(item));
   const format=(opts,when=date)=>when.toLocaleString('en-IN',{...opts,timeZone:'Asia/Kolkata'});
@@ -361,21 +382,7 @@ for (const item of upcoming) {
   const day=element('time');
   day.dateTime=date.toISOString();
   day.append(element('strong',format({day:'numeric'})),format({month:'short',year:'numeric'}));
-  const box=element('article');
-  const copy=element('div');
-  copy.append(element('span',(item.sample?'Example event · ':'')+hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
-  box.id=item.id;
-  if(item.sample){
-    // Keep hypothetical dates out of calendars, maps, shares and registrations.
-    const related=content.posts.find(post=>item.album && post.album===item.album && post.sample);
-    if(related)copy.append(action('Read “'+related.title+'”',()=>showArticle(related),'text-link'));
-    const actions=element('div',null,'event-actions');
-    actions.append(action('Volunteer for similar events',()=>memberUI.apply('Volunteer','Activities like '+item.title),'btn'),
-      element('span','Example only · No registration','sample-note'));
-    box.append(day,copy,actions);
-    dates.append(box);
-    continue;
-  }
+  copy.append(element('span',hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
   const url=location.origin+'/#'+item.id;
   const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(item.location));
   map.target='_blank';
@@ -433,7 +440,7 @@ for (const [value, name] of content.statistics) {
 function showArticle(post) {
   $('.post-image').src = imageURL(post.image);
   $('#article-title').textContent = post.title;
-  $('#post .eyebrow').textContent = (post.sample ? 'Sample · ' : '') + post.category;
+  $('#post .eyebrow').textContent = post.category;
   $('.prose').replaceChildren(...post.body.map(line => element('p', line)));
   const album=$('#post-album');
   album.replaceChildren();
@@ -454,7 +461,7 @@ function filterPosts(filter) {
   for (const entry of content.posts) {
     if (filter !== 'All' && entry.category !== filter) continue;
     const button = element('button');
-    button.append(photo(entry.image, ''), element('span', (entry.sample ? 'Sample · ' : '') + entry.category, 'eyebrow'),
+    button.append(photo(entry.image, ''), element('span', entry.category, 'eyebrow'),
       element('span', entry.title, 'post-title'), element('span', entry.intro, 'intro'),
       element('span', 'Read story', 'text-link'));
     button.onclick = () => showArticle(entry);

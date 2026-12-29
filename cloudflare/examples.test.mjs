@@ -27,7 +27,7 @@ const {data}=site;
 assert.equal((await call('draft',undefined,null)).status,403);
 assert.deepEqual(original.posts,[]);
 assert.deepEqual(sections.map(key=>data[key].filter(row=>row.sample).length),[2,3,2,2]);
-assert.deepEqual(data.posts.map(post=>post.body),seed.posts.map(post=>post.body));
+assert.deepEqual(data.posts.map(post=>post.title),seed.posts.map(post=>post.title));
 assert.deepEqual(draft.data.data.posts,data.posts);
 assert.equal(draft.data.data.pending.length,1);
 assert.equal(data.pending,undefined);
@@ -52,14 +52,14 @@ const dates=element('div');
 const future={...data.events[1],date:'2099-02-21T09:00',end:''};
 runInNewContext(renderCalendar,{
   content:{...data,events:[future,realEvent]},$:()=>dates,element,action:label=>element('button',label),
-  linkTo:label=>element('a',label),communityUI:()=>({}),openDialog(){},preview:false,
+  linkTo:label=>element('a',label),photo:()=>element('img'),communityUI:()=>({}),openDialog(){},preview:false,
   location:{origin:'https://test.invalid',hostname:'test.invalid'},URLSearchParams,TextEncoder
 });
 assert.equal(dates.children.length,2);
 assert.match(JSON.stringify(dates.children[0]),/Google Calendar/);
 assert.match(JSON.stringify(dates.children[0]),/Register interest/);
 assert.match(JSON.stringify(dates.children[1]),/one slate/);
-assert.doesNotMatch(JSON.stringify(dates.children[1]),/Google Calendar|Register interest|Google Maps|Share event/);
+assert.doesNotMatch(JSON.stringify(dates.children[1]),/Google Calendar|Register interest|Google Maps|Share event|Example|Sample|2099/);
 
 for(const key of sections)data[key]=data[key].filter(row=>!row.sample);
 assert.equal((await call('content',site)).status,200);
