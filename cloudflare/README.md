@@ -95,7 +95,7 @@ Keep the existing staging Worker and Access policy intact. Use the complete repo
 | Production branch | `cloudflare-production` |
 | Root directory | `/cloudflare` |
 | Build command | Leave empty |
-| Deploy command | `node deploy.mjs --import` |
+| Deploy command | `node deploy.mjs` for normal deployments. Use `node deploy.mjs --import` only for the initial content import. |
 
 If the first build says **root directory not found**, check the branch on the failed build first. The deployment folder exists on `cloudflare-production`. In Settings → Builds, save that branch and set the root path to `/cloudflare`. Start a fresh build of the latest production commit. [Retry](https://developers.cloudflare.com/api/builds/methods/retry/) uses the original branch and commit, even after a settings change. The deploy log should show the production preflight before database discovery.
 
@@ -104,6 +104,12 @@ For an offline build from the cloudflare directory, install dependencies with `n
 3. Create a separate Cloudflare Access application for the entire `admin.sanjeevinicharitabletrust.in` hostname, restricted to the owner. Configure production runtime `ACCESS_TEAM`, this application's `ACCESS_AUD` and `TRUST_EDITOR_EMAIL`. Add just the admin hostname as a Worker custom domain once DNS is active. Check signed-out access, then open `https://admin.sanjeevinicharitabletrust.in/admin`. Public hostnames ignore Access identities and cannot act as the owner.
 4. Configure Firebase runtime `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` and `FIREBASE_API_KEY`. Authorize the public hostnames in Firebase Authentication. Configure `PICKER_KEY`, `GOOGLE_CLIENT_ID` and `PICKER_APP_ID` for office Drive imports and allow the admin HTTPS origin in Google settings. No OAuth client secret is used. Configure payments and email above.
 5. Approve photos and publish reviewed edits inside private staging first. With empty production storage, use **Overview → Import published staging content as a draft**. This copies referenced media, public documents, QR and website settings. It skips sample entries, pending photos, private reports, applications, payments and accounts. A changed source or existing draft stops the import. Review the private draft, verify bank details, figures, documents, contacts, quotes and permissions. Publish it in the office, change the deploy command to `node deploy.mjs` and redeploy to detach the staging source. Confirm the production homepage has published content before opening it.
+
+### Check production after the import
+
+Keep the production deploy command at `node deploy.mjs`. Check the latest successful build on `cloudflare-production` and open the Worker bindings. Confirm that `DB` points to `sanjeevini-production`, `BUCKET` points to `sanjeevini-production-media` and `STAGING_SOURCE` is absent. The import button also disappears when a draft exists, so its absence alone cannot confirm that staging was detached.
+
+Open the production office and check a published photo. Under Overview → Service settings, “Email configured” confirms the presence of the required settings. Verify actual delivery separately in Resend. Keep the public launch switch off until the domain cutover.
 
 ## Domain switch and rollback
 
