@@ -114,7 +114,7 @@ function communityUI({content,element,action,linkTo,openDialog,upcoming,preview}
   el('volunteer-list').hidden=!content.volunteers?.length;
   for(const entry of content.volunteers||[]){
     const card=element('article');
-    card.append(element('span',(entry.sample?'Sample · ':'')+entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
+    card.append(element('span',(entry.sample?'Example profile · ':'')+entry.role,'eyebrow'),element('h3',entry.name),element('p',entry.bio));
     el('volunteer-cards').append(card);
   }
   const pay=content.giving?.[0]||{};

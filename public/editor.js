@@ -158,7 +158,7 @@ function overview(body) {
   const n=countSamples();
   const missing=data.documents.filter(d=>!d.file).length;
   tip.append(node('h3','Before you share'),
-    node('p',n+' sample entries · '+missing+' documents available by request. Check the figures, contacts and permissions before launch.'));
+    node('p',n+' labelled samples · '+missing+' documents available by request. Edit or remove examples below, then publish your changes.'));
   const actions=node('div','','actions');
   if(n)actions.append(button('Remove all samples',()=>{
     if(!data.locations.some(a=>!a.sample))return status('Keep at least one verified location first.');
@@ -393,6 +393,9 @@ function edit(index) {
   const reads=[],uploads=[];
   $('inputs').replaceChildren();
   $('validation').textContent='';
+  if(item.exampleId && item.sample) {
+    $('inputs').append(node('p','This example appears publicly with a label. Clear the sample checkbox only after confirming the details and permissions.','tip'));
+  }
   $('title').textContent=note?'Impact source':(fresh?'Add · ':'Edit · ')+schemas[section][0];
   for(const [key,caption,type='text',max=150] of schema){
     if(type==='map'){ mapControl(item,reads);continue; }
@@ -450,6 +453,7 @@ function edit(index) {
     $('validation').textContent='Applying…';
     try{
       reads.forEach(read=>read());
+      if(item.exampleId && !item.sample)delete item.exampleId;
       if(section==='events'){
         if(item.end&&item.end<=item.date)throw Error('End time must be after the event starts.');
         if(!item.id)item.id='event-'+crypto.randomUUID();

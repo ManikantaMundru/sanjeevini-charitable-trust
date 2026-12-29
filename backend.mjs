@@ -1,3 +1,4 @@
+import { withExamples, hasUnreviewedSamples } from './examples.mjs';
 import {statistics,register,verifyOrder,webhook} from './payments.mjs';
 import { mailEnabled, queueOfficeCheck } from './ledger.mjs';
 import { manageTransfers } from './transfers.mjs';
@@ -147,7 +148,11 @@ export async function handle(request, env, user) {
     if(path==='/api/giving/verify'&&method==='POST')return await verifyOrder(request,env);
     if(path==='/api/giving/orders'&&method==='POST')return await community(request,env,user,editor);
     if (/^\/api\/(member|requests|config|office)(\/|$)/.test(path))return await community(request,env,user,editor);
-    if (path === '/api/content' && method === 'GET') return json(await current(bucket));
+    if (path === '/api/content' && method === 'GET') {
+      const site = await current(bucket);
+      if (env.STAGING === false && site.data) site.data = withExamples(site.data);
+      return json(site);
+    }
     if(path==='/api/transfers'&&method==='POST'){
       return await community(request,env,user,editor);
     }
@@ -167,7 +172,11 @@ export async function handle(request, env, user) {
     }
     if (!editor) return problem('Sign in with the site owner account to manage this content.',403);
     if(path==='/api/import-published'&&method==='POST')return await importPublished(request,env);
-    if (path === '/api/draft' && method === 'GET') return json(await current(bucket,'site/draft.json'));
+    if (path === '/api/draft' && method === 'GET') {
+      const draft = await current(bucket,'site/draft.json');
+      if (env.STAGING === false && draft.data) draft.data.data = withExamples(draft.data.data);
+      return json(draft);
+    }
     if (path === '/api/upload' && method === 'POST') return await upload(request,bucket);
     if (['/api/content','/api/draft'].includes(path) && method === 'PUT') {
       const raw = await request.text();
@@ -177,8 +186,8 @@ export async function handle(request, env, user) {
       const onlyIf = revision === 'initial' ? {etagDoesNotMatch:'*'} : {etagMatches:revision};
       const draft = path === '/api/draft';
       if(!draft){
-        if(env.STAGING===false&&['locations','volunteers','posts','events'].some(key=>data[key]?.some(item=>item.sample)))
-          return problem('Remove sample entries or replace them with approved information before publishing.');
+        if(env.STAGING===false && hasUnreviewedSamples(data))
+          return problem('Remove or verify new sample entries before publishing. The labelled website examples can stay.');
         const awaiting = new Set((data.pending||[]).map(row=>row[0]));
         if([...awaiting].some(file=>linked(data,file)))return problem('Approve pending photos before using them.');
         delete data.pending;

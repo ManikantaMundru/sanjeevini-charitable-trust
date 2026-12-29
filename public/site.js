@@ -285,7 +285,7 @@ content.locations.forEach((city,i)=>{
   pin.classList.toggle('west',city.x>52);
   pin.classList.toggle('example',city.sample);
   $('.map').append(pin);
-  const button=action(city.city,()=>selectCity(i));
+  const button=action(city.city+(city.sample?' · Example':''),()=>selectCity(i));
   button.dataset.city=i;
   if(city.sample) button.setAttribute('aria-label',city.city+' (sample)');
   cityList.append(button);
@@ -345,6 +345,10 @@ const indiaTime=value=>Date.parse(value+':00+05:30');
 const eventEnd=item=>item.end?indiaTime(item.end):indiaTime(item.date)+3600000;
 const upcoming=content.events.filter(e=>eventEnd(e)>Date.now()).sort((a,b)=>a.date.localeCompare(b.date));
 upcoming.forEach((e,i)=>e.id=e.id||'event-'+i);
+if(upcoming.length && upcoming.every(item=>item.sample)) {
+  $('#events h2').textContent='Event ideas';
+  dates.before(element('p','These dates are examples. We’ll post confirmed activities here when registration opens.','note'));
+}
 const memberUI=communityUI({content,element,action,linkTo,openDialog,upcoming,preview});
 for (const item of upcoming) {
   const date=new Date(indiaTime(item.date));
@@ -359,8 +363,19 @@ for (const item of upcoming) {
   day.append(element('strong',format({day:'numeric'})),format({month:'short',year:'numeric'}));
   const box=element('article');
   const copy=element('div');
-  copy.append(element('span',(item.sample?'Sample event · ':'')+hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
+  copy.append(element('span',(item.sample?'Example event · ':'')+hours+' · '+item.location,'eyebrow'),element('h3',item.title),element('p',item.details));
   box.id=item.id;
+  if(item.sample){
+    // Keep hypothetical dates out of calendars, maps, shares and registrations.
+    const related=content.posts.find(post=>item.album && post.album===item.album && post.sample);
+    if(related)copy.append(action('Read “'+related.title+'”',()=>showArticle(related),'text-link'));
+    const actions=element('div',null,'event-actions');
+    actions.append(action('Volunteer for similar events',()=>memberUI.apply('Volunteer','Activities like '+item.title),'btn'),
+      element('span','Example only · No registration','sample-note'));
+    box.append(day,copy,actions);
+    dates.append(box);
+    continue;
+  }
   const url=location.origin+'/#'+item.id;
   const map=linkTo('View on Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(item.location));
   map.target='_blank';
@@ -368,7 +383,7 @@ for (const item of upcoming) {
   const links=element('div','','event-links');
   const share=action('Share event',async()=>{
     try{
-      if(navigator.share)await navigator.share({title:item.title,text:(item.sample?'Sample event · ':'')+item.title,url});
+      if(navigator.share)await navigator.share({title:item.title,text:item.title,url});
       else {await navigator.clipboard.writeText(url);share.textContent='Link copied';}
     }catch(e){if(e.name!=='AbortError')prompt('Copy this event link',url);}
   },'text-link');
@@ -378,7 +393,7 @@ for (const item of upcoming) {
   },'text-link'));
   const fmt=d=>d.toISOString().replaceAll('-','').replaceAll(':','').slice(0,15)+'Z';
   const start=fmt(date),end=fmt(finish);
-  const title=(item.sample?'Sample event · ':'')+item.title;
+  const title=item.title;
   const params=new URLSearchParams({action:'TEMPLATE',text:title,location:item.location,details:item.details,dates:start+'/'+end});
   const cal=linkTo('Google Calendar','https://calendar.google.com/calendar/render?'+params);
   cal.target='_blank';cal.rel='noopener noreferrer';
@@ -403,10 +418,8 @@ for (const item of upcoming) {
   copy.append(links);
   const controls=element('div',null,'event-actions');
   const eventTopic=(item.title+' · '+format(dateOnly)+' · '+format(clock)+' IST · '+item.location).slice(0,320);
-  controls.append(action(item.sample?'Volunteer for similar events':'Volunteer at this event',
-    ()=>memberUI.apply('Volunteer',item.sample?'Activities like '+item.title:eventTopic),'btn'));
-  if(!item.sample)controls.append(action('Register interest',()=>memberUI.apply('Event registration',eventTopic),'text-link'));
-  else controls.append(element('span','Sample · No registration','sample-note'));
+  controls.append(action('Volunteer at this event',()=>memberUI.apply('Volunteer',eventTopic),'btn'));
+  controls.append(action('Register interest',()=>memberUI.apply('Event registration',eventTopic),'text-link'));
   box.append(day,copy,controls);
   dates.append(box);
 }
@@ -426,7 +439,7 @@ function showArticle(post) {
   album.replaceChildren();
   if(post.album){
     const photos=galleryPhotos.filter(a=>a[2]===post.album);
-    if(photos.length)album.append(element('h3','Event photos · '+post.album));
+    if(photos.length)album.append(element('h3',(post.sample?'Related gallery photos · ':'Event photos · ')+post.album));
     for(const [id,caption] of photos){
       const figure=element('figure');
       figure.append(photo(id,caption),element('figcaption',caption));
