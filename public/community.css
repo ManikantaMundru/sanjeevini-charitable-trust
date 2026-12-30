@@ -207,3 +207,32 @@ label.tick input{width:auto;accent-color:var(--green)}
 .donation-entry{padding:1rem 1.15rem;margin:.85rem 0;border:1px solid var(--line);border-radius:1rem;background:white;overflow-wrap:anywhere}
 .donation-entry small,.donation-entry>strong,.donation-entry button{display:block;margin:.35rem 0}
 .donation-entry>strong{font-size:1.1rem;color:var(--green)}
+
+/* A native language menu in the contact strip keeps the main navigation compact. */
+.top .language{display:flex;align-items:center;gap:.4rem;position:relative}
+.language .icon{pointer-events:none}
+.language select{margin:0;border:0;background:none;width:auto;appearance:auto;padding:.25rem 0;cursor:pointer;color:inherit;font-size:inherit;font-weight:600;line-height:1.6;min-height:34px}
+.language select:focus-visible{outline-offset:0}
+.language option{background:white;color:var(--forest)}
+#language-status:not(:empty){position:absolute;z-index:60;right:0;top:100%;background:var(--forest);color:white;width:14rem;padding:.7rem;border-radius:.5rem}
+@media(max-width:850px){.top .top-mail{display:none}}
+@media(max-width:475px){
+  .top .wrap{gap:.65rem}
+  .top a:nth-child(3){font-size:0;gap:0}
+  .top a:nth-child(3) .icon{height:18px;width:18px}
+  .language select{font-size:.86rem}
+}
+@media(max-width:355px){.top .wrap{gap:.45rem}.language .icon{display:none}}
+/* Use the device's Indic fonts, with extra room above and below the glyphs. */
+:is(html:lang(kn),html:lang(te)) :is(main,header,footer){font-family:Body,"Noto Sans Kannada","Noto Sans Telugu",sans-serif}
+:is(html:lang(kn),html:lang(te)) main :is(h1,h2,h3,.post-title,.eyebrow,.btn,em){letter-spacing:normal;line-height:1.45}
+:is(html:lang(kn),html:lang(te)) main :is(h1,h2,h3,.post-title,em){font-family:"Noto Serif Kannada","Noto Serif Telugu",serif;font-weight:700;font-style:normal}
+:is(html:lang(kn),html:lang(te)) .hero h1{font-size:clamp(2rem,5.3vw,4.85rem);line-height:1.38}
+:is(html:lang(kn),html:lang(te)) main h2{font-size:clamp(1.85rem,3.2vw,3.2rem)}
+:is(html:lang(kn),html:lang(te)) main :is(.eyebrow,p,.btn,h3){overflow-wrap:anywhere}
+:is(html:lang(kn),html:lang(te)) main p{line-height:1.8}
+:is(html:lang(kn),html:lang(te)) header nav{letter-spacing:normal}
+@media(max-width:740px){
+  :is(html:lang(kn),html:lang(te)) .hero h1{font-size:clamp(1.75rem,8.3vw,3rem)}
+  :is(html:lang(kn),html:lang(te)) .hero .actions .btn{padding-inline:.85rem;flex:0 1 auto}
+}

@@ -26,3 +26,23 @@ assert.ok(home.includes('<link rel="canonical" href="' + domain + '">'));
 assert.ok(read('public/sitemap.xml').includes('<loc>' + domain + '</loc>'));
 assert.ok(read('public/robots.txt').includes('Sitemap: ' + domain + 'sitemap.xml'));
 console.log('Photo captions, optimized assets and public discovery checks passed.');
+
+const kannada = JSON.parse(read('public/languages/kn.json'));
+const telugu = JSON.parse(read('public/languages/te.json'));
+assert.deepEqual(Object.keys(kannada).sort(),Object.keys(telugu).sort());
+for (const [code,words,script] of [['kn',kannada,/\p{Script=Kannada}/u],['te',telugu,/\p{Script=Telugu}/u]]) {
+  assert.ok(home.includes('value="'+code+'"'));
+  assert.ok(Buffer.byteLength(JSON.stringify(words)) < 35000);
+  for (const key of ['Home','Donate now','Volunteer with us','How can we help?','Request assistance','Contact us','View PDF']) {
+    assert.match(words[key], script);
+  }
+  const data=runInNewContext(read('public/content.js')+';content');
+  for (const slide of data.stories) {
+    for (const field of ['title','emphasis','description']) assert.match(words[slide[field]],script);
+  }
+  for (const item of data.programmes) {
+    for (const field of ['title','text','action']) assert.match(words[item[field]],script);
+  }
+}
+assert.ok(!read('editor.html').includes('id="language"'));
+console.log('Public homepage languages, translation coverage and size checks passed.');

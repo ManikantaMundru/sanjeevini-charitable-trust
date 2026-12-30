@@ -19,6 +19,107 @@ function galleryCaption([, caption, album], index) {
   return (group && !generated.test(group) && !fileId.test(group) ? group : 'Sanjeevini') + ' · Photo ' + (index + 1);
 }
 const preview = new URLSearchParams(location.search).has('preview');
+// Only the public page is translated. Keep the editor, forms in dialogs,
+// submitted values, original quotes and payment instructions unchanged.
+function setupHomepageLanguage() {
+  const picker = document.getElementById('language');
+  if (!picker || preview) return;
+  picker.parentElement.hidden = false;
+  const key = 'sanjeevini-language';
+  const roots = document.querySelectorAll('.skip, header, main, footer');
+  const source = new WeakMap();
+  const languages = new Map([['en', {}]]);
+  let current = 'en';
+  let revision = 0;
+
+  function translated(text) {
+    const words = languages.get(current);
+    const value = text.trim();
+    if (current === 'en' || !value) return text;
+    if (Object.hasOwn(words, value)) return text.replace(value, () => words[value]);
+    const pdf = /^View PDF · (.+) \(opens in a new tab\)$/.exec(value);
+    if (pdf) return words['View PDF'] + ' · ' + (Object.hasOwn(words, pdf[1]) ? words[pdf[1]] : pdf[1]);
+    const photos = /^View all (\d+) photos$/.exec(value);
+    if (photos && words['View all # photos']) return words['View all # photos'].replace('#', photos[1]);
+    const caption = /^(.+) · Photo (\d+)$/.exec(value);
+    if (caption && words.Photo) {
+      const album = Object.hasOwn(words, caption[1]) ? words[caption[1]] : caption[1];
+      return album + ' · ' + words.Photo + ' ' + caption[2];
+    }
+    return text;
+  }
+
+  // Retain the English source on each translated node, so switching languages
+  // keeps the selected album, slide, filters, form input and scroll position.
+  function localize(node) {
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.ATTRIBUTE_NODE) {
+      const original = source.get(node) ?? node.nodeValue;
+      const label = translated(original);
+      if (node.nodeValue !== label) {
+        source.set(node, original);
+        node.nodeValue = label;
+      }
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('svg, textarea, select, #voices figure')) return;
+    for (const attr of ['aria-label','placeholder','title','alt']) {
+      const field = node.getAttributeNode(attr);
+      if (field) localize(field);
+    }
+    node.childNodes.forEach(localize);
+  }
+
+  // Only new content needs a pass after a slide, filter or account change.
+  const observer = new MutationObserver(changes => {
+    for (const change of changes) {
+      if (!change.target.closest('#voices figure, textarea, select')) change.addedNodes.forEach(localize);
+    }
+  });
+
+  async function choose(code, save) {
+    if (!['en','kn','te'].includes(code)) return;
+    const request = ++revision;
+    const notice = document.getElementById('language-status');
+    notice.textContent = '';
+    if (!languages.has(code)) {
+      try {
+        const response = await fetch('/languages/' + code + '.json');
+        if (!response.ok) throw Error();
+        const words = await response.json();
+        if (!words.Home) throw Error();
+        languages.set(code, words);
+      } catch {
+        if (request !== revision) return;
+        picker.value = current;
+        notice.textContent = 'Language unavailable. Please try again.';
+        return;
+      }
+    }
+    if (request !== revision) return;
+    picker.value = code;
+    if (current !== code) {
+      observer.disconnect();
+      current = code;
+      document.documentElement.lang = code + '-IN';
+      roots.forEach(localize);
+      if (code !== 'en') roots.forEach(root => observer.observe(root, {subtree:true, childList:true}));
+    }
+    if (save) {
+      try { localStorage.setItem(key, code); } catch {}
+      const url = new URL(location.href);
+      url.searchParams.set('lang', code);
+      history.replaceState(history.state, '', url);
+    }
+  }
+  picker.onchange = () => choose(picker.value, true);
+  let preferred = new URLSearchParams(location.search).get('lang');
+  if (!preferred) {
+    try { preferred = localStorage.getItem(key); } catch {}
+  }
+  choose(preferred || 'en', false);
+}
+setupHomepageLanguage();
+
 // Let a visitor open and close the dialog while site content is loading.
 const accountDialog = document.getElementById('account');
 document.getElementById('account-button').onclick = () => accountDialog.showModal();
@@ -345,7 +446,7 @@ swipe($('#voices figure'),step=>quote(quoteIndex+step));
 function records(filter){
   const box=$('#records');
   motion.clear(box);
-  all('.docfilters button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===filter)));
+  all('.docfilters button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===filter)));
   content.documents.filter(d=>filter==='All'||d.category===filter).forEach(d=>{
     const row=element('article');
     const body=element('div');
@@ -365,7 +466,9 @@ function records(filter){
   if (!box.childElementCount) box.append(action('Ask for a document',()=>ask('Document request','I would like to request a copy of '),'text-link'));
 }
 for (const category of new Set(['All',...content.documents.map(d=>d.category)])){
-  $('.docfilters').append(action(category,()=>records(category)));
+  const button=action(category,()=>records(category));
+  button.dataset.category=category;
+  $('.docfilters').append(button);
 }
 records('All');
 const dates=$('#dates');
