@@ -106,6 +106,18 @@
         <img src="/optimized/meals.webp" alt="" fetchpriority="low" decoding="async">
       </div>
       <div class="wrap hero-inner">
+        <aside id="language-invite" aria-label="Choose your language" lang="en-IN" hidden>
+          <div class="invite-title">
+            <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>
+            <strong>Choose your language</strong>
+          </div>
+          <div class="invite-options">
+            <button type="button" lang="en" data-language="en">English</button>
+            <button type="button" lang="kn" data-language="kn">ಕನ್ನಡ</button>
+            <button type="button" lang="te" data-language="te">తెలుగు</button>
+          </div>
+          <button type="button" class="invite-close" aria-label="Dismiss language choices"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+        </aside>
         <div class="hero-copy">
           <div class="eyebrow"><svg class="icon"><use href="#sprout"/></svg>Bengaluru, Karnataka <span>·</span> Since 1998</div>
           <div aria-live="polite" aria-atomic="true">
@@ -207,6 +219,7 @@
         <figure lang="en-IN" aria-live="polite">
           <blockquote></blockquote><figcaption></figcaption>
         </figure>
+        <button id="quote-language" type="button" hidden></button>
         <div class="quote-controls">
           <button class="round" aria-label="Previous testimonial"><svg class="icon"><use href="#back"/></svg></button>
           <span></span>

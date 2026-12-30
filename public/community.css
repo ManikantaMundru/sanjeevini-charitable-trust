@@ -236,3 +236,55 @@ label.tick input{width:auto;accent-color:var(--green)}
   :is(html:lang(kn),html:lang(te)) .hero h1{font-size:clamp(1.75rem,8.3vw,3rem)}
   :is(html:lang(kn),html:lang(te)) .hero .actions .btn{padding-inline:.85rem;flex:0 1 auto}
 }
+
+/* The one-time invitation sits inside the landscape and scrolls away with it. */
+.top .language{background:#ffffff12;border:1px solid #ffffff50;border-radius:2rem;padding:0 .62rem;gap:.22rem;margin:.18rem 0}
+.top .language .icon{color:#ffe499}
+.top .language select{min-height:29px;padding:.14rem 0}
+#language-invite{
+  position:absolute;right:0;top:1.65rem;z-index:1;
+  color:var(--forest);background:var(--light);border:1px solid #ffffffb8;
+  border-radius:1.15rem;padding:.68rem .82rem .82rem;
+  box-shadow:0 5px 24px #041e2036;
+}
+.invite-title,.invite-options{display:flex;align-items:center;gap:.45rem}
+.invite-title{font-size:.97rem;line-height:1.35;padding:.25rem 2rem .68rem .18rem}
+.invite-title .icon{color:var(--green);width:1.2rem;height:1.2rem}
+.invite-options button{
+  border:1px solid #c4d7bc;border-radius:2rem;background:#eef5e5;
+  color:var(--green);font-weight:700;font-size:.94rem;min-width:5.1rem;min-height:42px;padding:.28rem .68rem;
+}
+.invite-options button:hover,.invite-options button:focus-visible{background:var(--green);color:white}
+.invite-close{display:grid;place-items:center;position:absolute;right:.2rem;top:.14rem;width:38px;height:38px;color:var(--green);border-radius:50%}
+.invite-close:hover{background:var(--sage)}
+#quote-language{color:#e5f6ae;text-decoration:underline;text-underline-offset:.25rem;font-size:.98rem;min-height:42px;margin:-.75rem 0 .85rem}
+#voices figure:not(:lang(en)) blockquote{
+  font:500 clamp(1.32rem,2.2vw,2.12rem)/1.62 "Noto Serif Kannada","Noto Serif Telugu",serif;
+  letter-spacing:normal;overflow-wrap:anywhere
+}
+@media(prefers-reduced-motion:no-preference){
+  #language-invite{animation:language-arrival .4s ease-out .24s backwards}
+  @keyframes language-arrival{from{opacity:0;transform:translateY(-7px)}}
+}
+@media(max-width:1130px){
+  .hero-inner:has(#language-invite:not([hidden])){padding-top:5.8rem}
+  #language-invite{
+    display:flex;align-items:center;gap:.5rem;max-width:100%;top:1rem;
+    padding:.28rem .24rem .28rem .85rem;border-radius:2rem
+  }
+  .invite-title{padding:0}
+  .invite-title strong{display:none}
+  .invite-options{gap:.22rem;flex:1}
+  .invite-options button{min-width:0;flex:1;padding:.3rem .7rem;min-height:40px;font-size:.9rem}
+  .invite-close{position:static;width:36px;height:40px}
+}
+@media(max-width:540px){
+  #language-invite{left:0;gap:.35rem}
+  .invite-options button{padding-inline:.32rem}
+}
+@media(max-width:370px){
+  #language-invite{padding-left:.28rem;gap:.15rem}
+  .invite-title{display:none}
+  .invite-options button{font-size:.85rem}
+  .top .language{padding-inline:.36rem}
+}

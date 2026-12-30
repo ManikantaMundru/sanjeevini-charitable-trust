@@ -46,3 +46,14 @@ for (const [code,words,script] of [['kn',kannada,/\p{Script=Kannada}/u],['te',te
 }
 assert.ok(!read('editor.html').includes('id="language"'));
 console.log('Public homepage languages, translation coverage and size checks passed.');
+
+const publicData=runInNewContext(read('public/content.js')+';content');
+for (const [code,words] of [['kn',kannada],['te',telugu]]) {
+  assert.ok(home.includes('data-language="'+code+'"'));
+  assert.ok(words['Read original English'] && words['Read translation']);
+  for (const entry of publicData.quotes) {
+    assert.ok(words[entry.quote] && words[entry.role]);
+    assert.ok(!Object.hasOwn(words,entry.name));
+  }
+}
+console.log('Review translations, author names and language choices passed.');

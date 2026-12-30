@@ -20,10 +20,11 @@ function galleryCaption([, caption, album], index) {
 }
 const preview = new URLSearchParams(location.search).has('preview');
 // Only the public page is translated. Keep the editor, forms in dialogs,
-// submitted values, original quotes and payment instructions unchanged.
+// submitted values and payment instructions unchanged.
 function setupHomepageLanguage() {
   const picker = document.getElementById('language');
-  if (!picker || preview) return;
+  if (!picker || preview) return text => text;
+  const invite = document.getElementById('language-invite');
   picker.parentElement.hidden = false;
   const key = 'sanjeevini-language';
   const roots = document.querySelectorAll('.skip, header, main, footer');
@@ -61,7 +62,7 @@ function setupHomepageLanguage() {
       }
       return;
     }
-    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('svg, textarea, select, #voices figure')) return;
+    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('svg, textarea, select, #voices figure, #language-invite')) return;
     for (const attr of ['aria-label','placeholder','title','alt']) {
       const field = node.getAttributeNode(attr);
       if (field) localize(field);
@@ -102,23 +103,50 @@ function setupHomepageLanguage() {
       current = code;
       document.documentElement.lang = code + '-IN';
       roots.forEach(localize);
+      picker.dispatchEvent(new Event('languagechange'));
       if (code !== 'en') roots.forEach(root => observer.observe(root, {subtree:true, childList:true}));
     }
     if (save) {
+      dismissInvite();
       try { localStorage.setItem(key, code); } catch {}
       const url = new URL(location.href);
       url.searchParams.set('lang', code);
       history.replaceState(history.state, '', url);
     }
   }
+  function dismissInvite() {
+    if (!invite || invite.hidden) return;
+    const returnFocus = invite.contains(document.activeElement);
+    invite.hidden = true;
+    if (returnFocus) picker.focus({preventScroll:true});
+  }
   picker.onchange = () => choose(picker.value, true);
   let preferred = new URLSearchParams(location.search).get('lang');
   if (!preferred) {
     try { preferred = localStorage.getItem(key); } catch {}
   }
+  // First home visit only. Leave deep links, sign-in and draft previews alone.
+  if (invite && !preferred && !location.hash && !location.search) {
+    try {
+      if (!localStorage.getItem(key+'-invited')) {
+        localStorage.setItem(key+'-invited', '1');
+        invite.hidden = false;
+      }
+    } catch {
+      // Storage is unavailable. The permanent language menu still works.
+    }
+    invite.querySelector('.invite-close').onclick = dismissInvite;
+    invite.querySelectorAll('[data-language]').forEach(button => {
+      button.onclick = () => choose(button.dataset.language, true);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) dismissInvite();
+    });
+  }
   choose(preferred || 'en', false);
+  return translated;
 }
-setupHomepageLanguage();
+const homepageText = setupHomepageLanguage();
 
 // Let a visitor open and close the dialog while site content is loading.
 const accountDialog = document.getElementById('account');
@@ -426,16 +454,32 @@ $('.stats').setAttribute('aria-label',dated?'Reported impact':'On this website')
 $('#impact .source').textContent=dated?period+' · '+content.statisticsNote:'';
 $('.impact-results').hidden=!figures.length;
 let quoteIndex=0;
-function quote(i){
+const quoteLanguage=$('#quote-language');
+function quote(i, original=false){
   if (!content.quotes.length) return;
   const previous = quoteIndex;
   quoteIndex=(i+content.quotes.length)%content.quotes.length;
   const entry=content.quotes[quoteIndex];
-  if (previous!==quoteIndex) motion.swap($('#voices figure'), i>previous?1:-1);
-  $('#voices blockquote').textContent='“'+entry.quote+'”';
-  $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',[entry.role,entry.attribution].filter(Boolean).join(' · ')));
+  const figure=$('#voices figure');
+  if (previous!==quoteIndex) motion.swap(figure, i>previous?1:-1);
+
+  // Only show a translation for an exact match. Edits go live in English
+  // immediately, without attaching a previous translation to a new review.
+  const translated=homepageText(entry.quote);
+  const available=translated!==entry.quote;
+  const useTranslation=available && !original;
+  figure.lang=useTranslation ? document.documentElement.lang : 'en-IN';
+  $('#voices blockquote').textContent='“'+(useTranslation ? translated : entry.quote)+'”';
+  const role=useTranslation ? homepageText(entry.role) : entry.role;
+  $('#voices figcaption').replaceChildren(element('strong',entry.name),element('span',[role,entry.attribution].filter(Boolean).join(' · ')));
+  if (quoteLanguage) {
+    quoteLanguage.hidden=!available;
+    quoteLanguage.textContent=homepageText(original ? 'Read translation' : 'Read original English');
+    quoteLanguage.onclick=()=>quote(quoteIndex,!original);
+  }
   $('.quote-controls span').textContent=(quoteIndex+1)+' / '+content.quotes.length;
 }
+$('#language')?.addEventListener('languagechange',()=>quote(quoteIndex));
 quote(0);
 $('#voices').hidden=!content.quotes.length;
 all('a[href="#voices"]').forEach(link=>link.hidden=!content.quotes.length);
