@@ -208,39 +208,55 @@ label.tick input{width:auto;accent-color:var(--green)}
 .donation-entry small,.donation-entry>strong,.donation-entry button{display:block;margin:.35rem 0}
 .donation-entry>strong{font-size:1.1rem;color:var(--green)}
 
-/* A native language menu in the contact strip keeps the main navigation compact. */
-.top .language{display:flex;align-items:center;gap:.4rem;position:relative}
-.language .icon{pointer-events:none}
-.language select{margin:0;border:0;background:none;width:auto;appearance:auto;padding:.25rem 0;cursor:pointer;color:inherit;font-size:inherit;font-weight:600;line-height:1.6;min-height:34px}
-.language select:focus-visible{outline-offset:0}
-.language option{background:white;color:var(--forest)}
+/* Keep all language choices one tap away, separate from the main navigation. */
+.top .language{display:flex;align-items:center;gap:.45rem;position:relative}
+.top .language .icon{color:#ffe499;pointer-events:none}
+#language{display:flex;align-items:center}
+#language button{
+  position:relative;display:grid;place-items:center;isolation:isolate;
+  width:44px;height:40px;font-size:1rem;line-height:1;font-weight:700;
+}
+#language button[lang=en]{font-size:.84rem;letter-spacing:.03em}
+#language button::before{
+  content:"";position:absolute;inset:5px 4px;border-radius:.6rem;z-index:-1
+}
+#language button+button::after{
+  content:"";position:absolute;left:0;height:15px;width:1px;background:#ffffff59
+}
+#language button:hover::before{background:#ffffff21}
+#language button[aria-pressed=true]{color:#133e28}
+#language button[aria-pressed=true]::before{background:#ffdf88}
+#language button:focus-visible{outline-offset:-2px}
 #language-status:not(:empty){position:absolute;z-index:60;right:0;top:100%;background:var(--forest);color:white;width:14rem;padding:.7rem;border-radius:.5rem}
-@media(max-width:850px){.top .top-mail{display:none}}
+@media(max-width:995px){.top .top-mail{display:none}}
 @media(max-width:475px){
   .top .wrap{gap:.65rem}
   .top a:nth-child(3){font-size:0;gap:0}
   .top a:nth-child(3) .icon{height:18px;width:18px}
-  .language select{font-size:.86rem}
+  .top .language .icon{display:none}
+  #language button{height:44px;width:clamp(36px,10.75vw,44px)}
 }
-@media(max-width:355px){.top .wrap{gap:.45rem}.language .icon{display:none}}
+@media(max-width:365px){
+  .top .wrap{width:95%;gap:.3rem}
+  .top a:first-child .icon{display:none}
+  #language button{width:36px}
+  #language button::before{inset:7px 3px}
+}
 /* Use the device's Indic fonts, with extra room above and below the glyphs. */
-:is(html:lang(kn),html:lang(te)) :is(main,header,footer){font-family:Body,"Noto Sans Kannada","Noto Sans Telugu",sans-serif}
-:is(html:lang(kn),html:lang(te)) main :is(h1,h2,h3,.post-title,.eyebrow,.btn,em){letter-spacing:normal;line-height:1.45}
-:is(html:lang(kn),html:lang(te)) main :is(h1,h2,h3,.post-title,em){font-family:"Noto Serif Kannada","Noto Serif Telugu",serif;font-weight:700;font-style:normal}
-:is(html:lang(kn),html:lang(te)) .hero h1{font-size:clamp(2rem,5.3vw,4.85rem);line-height:1.38}
-:is(html:lang(kn),html:lang(te)) main h2{font-size:clamp(1.85rem,3.2vw,3.2rem)}
-:is(html:lang(kn),html:lang(te)) main :is(.eyebrow,p,.btn,h3){overflow-wrap:anywhere}
-:is(html:lang(kn),html:lang(te)) main p{line-height:1.8}
-:is(html:lang(kn),html:lang(te)) header nav{letter-spacing:normal}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) :is(main,header,footer){font-family:Body,"Noto Sans Kannada","Noto Sans Telugu","Noto Sans Devanagari",sans-serif}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) main :is(h1,h2,h3,.post-title,.eyebrow,.btn,em){letter-spacing:normal;line-height:1.45}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) main :is(h1,h2,h3,.post-title,em){font-family:"Noto Serif Kannada","Noto Serif Telugu","Noto Serif Devanagari",serif;font-weight:700;font-style:normal}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) .hero h1{font-size:clamp(2rem,5.3vw,4.85rem);line-height:1.38}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) main h2{font-size:clamp(1.85rem,3.2vw,3.2rem)}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) main :is(.eyebrow,p,.btn,h3){overflow-wrap:anywhere}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) main p{line-height:1.8}
+:is(html:lang(kn),html:lang(te),html:lang(hi)) header nav{letter-spacing:normal}
 @media(max-width:740px){
-  :is(html:lang(kn),html:lang(te)) .hero h1{font-size:clamp(1.75rem,8.3vw,3rem)}
-  :is(html:lang(kn),html:lang(te)) .hero .actions .btn{padding-inline:.85rem;flex:0 1 auto}
+  :is(html:lang(kn),html:lang(te),html:lang(hi)) .hero h1{font-size:clamp(1.75rem,8.3vw,3rem)}
+  :is(html:lang(kn),html:lang(te),html:lang(hi)) .hero .actions .btn{padding-inline:.85rem;flex:0 1 auto}
 }
 
 /* The one-time invitation sits inside the landscape and scrolls away with it. */
-.top .language{background:#ffffff12;border:1px solid #ffffff50;border-radius:2rem;padding:0 .62rem;gap:.22rem;margin:.18rem 0}
-.top .language .icon{color:#ffe499}
-.top .language select{min-height:29px;padding:.14rem 0}
 #language-invite{
   position:absolute;right:0;top:1.65rem;z-index:1;
   color:var(--forest);background:var(--light);border:1px solid #ffffffb8;
@@ -252,21 +268,21 @@ label.tick input{width:auto;accent-color:var(--green)}
 .invite-title .icon{color:var(--green);width:1.2rem;height:1.2rem}
 .invite-options button{
   border:1px solid #c4d7bc;border-radius:2rem;background:#eef5e5;
-  color:var(--green);font-weight:700;font-size:.94rem;min-width:5.1rem;min-height:42px;padding:.28rem .68rem;
+  color:var(--green);font-weight:700;font-size:.94rem;min-width:4.3rem;min-height:42px;padding:.28rem .58rem;
 }
 .invite-options button:hover,.invite-options button:focus-visible{background:var(--green);color:white}
 .invite-close{display:grid;place-items:center;position:absolute;right:.2rem;top:.14rem;width:38px;height:38px;color:var(--green);border-radius:50%}
 .invite-close:hover{background:var(--sage)}
 #quote-language{color:#e5f6ae;text-decoration:underline;text-underline-offset:.25rem;font-size:.98rem;min-height:42px;margin:-.75rem 0 .85rem}
 #voices figure:not(:lang(en)) blockquote{
-  font:500 clamp(1.32rem,2.2vw,2.12rem)/1.62 "Noto Serif Kannada","Noto Serif Telugu",serif;
+  font:500 clamp(1.32rem,2.2vw,2.12rem)/1.62 "Noto Serif Kannada","Noto Serif Telugu","Noto Serif Devanagari",serif;
   letter-spacing:normal;overflow-wrap:anywhere
 }
 @media(prefers-reduced-motion:no-preference){
   #language-invite{animation:language-arrival .4s ease-out .24s backwards}
   @keyframes language-arrival{from{opacity:0;transform:translateY(-7px)}}
 }
-@media(max-width:1130px){
+@media(max-width:1180px){
   .hero-inner:has(#language-invite:not([hidden])){padding-top:5.8rem}
   #language-invite{
     display:flex;align-items:center;gap:.5rem;max-width:100%;top:1rem;
@@ -275,16 +291,16 @@ label.tick input{width:auto;accent-color:var(--green)}
   .invite-title{padding:0}
   .invite-title strong{display:none}
   .invite-options{gap:.22rem;flex:1}
-  .invite-options button{min-width:0;flex:1;padding:.3rem .7rem;min-height:40px;font-size:.9rem}
+  .invite-options button{min-width:0;flex:1 0 auto;padding:.3rem .7rem;min-height:40px;font-size:.9rem}
   .invite-close{position:static;width:36px;height:40px}
 }
 @media(max-width:540px){
   #language-invite{left:0;gap:.35rem}
-  .invite-options button{padding-inline:.32rem}
+  .invite-options button{flex:1;padding-inline:.15rem}
+  .invite-options button:first-child{flex:1.15}
 }
-@media(max-width:370px){
+@media(max-width:390px){
   #language-invite{padding-left:.28rem;gap:.15rem}
   .invite-title{display:none}
   .invite-options button{font-size:.85rem}
-  .top .language{padding-inline:.36rem}
 }

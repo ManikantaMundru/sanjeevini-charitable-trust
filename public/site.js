@@ -25,6 +25,7 @@ function setupHomepageLanguage() {
   const picker = document.getElementById('language');
   if (!picker || preview) return text => text;
   const invite = document.getElementById('language-invite');
+  const choices = picker.querySelectorAll('button');
   picker.parentElement.hidden = false;
   const key = 'sanjeevini-language';
   const roots = document.querySelectorAll('.skip, header, main, footer');
@@ -78,7 +79,7 @@ function setupHomepageLanguage() {
   });
 
   async function choose(code, save) {
-    if (!['en','kn','te'].includes(code)) return;
+    if (!['en','kn','te','hi'].includes(code)) return;
     const request = ++revision;
     const notice = document.getElementById('language-status');
     notice.textContent = '';
@@ -91,13 +92,14 @@ function setupHomepageLanguage() {
         languages.set(code, words);
       } catch {
         if (request !== revision) return;
-        picker.value = current;
         notice.textContent = 'Language unavailable. Please try again.';
         return;
       }
     }
     if (request !== revision) return;
-    picker.value = code;
+    for (const button of choices) {
+      button.setAttribute('aria-pressed', String(button.value === code));
+    }
     if (current !== code) {
       observer.disconnect();
       current = code;
@@ -118,9 +120,11 @@ function setupHomepageLanguage() {
     if (!invite || invite.hidden) return;
     const returnFocus = invite.contains(document.activeElement);
     invite.hidden = true;
-    if (returnFocus) picker.focus({preventScroll:true});
+    if (returnFocus) picker.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   }
-  picker.onchange = () => choose(picker.value, true);
+  choices.forEach(button => {
+    button.onclick = () => choose(button.value, true);
+  });
   let preferred = new URLSearchParams(location.search).get('lang');
   if (!preferred) {
     try { preferred = localStorage.getItem(key); } catch {}

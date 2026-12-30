@@ -63,11 +63,12 @@
       <a href="https://www.facebook.com/p/Sanjeevini-Charitable-Trust-100064478990400/" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M14 22v-9h3l.6-4H14V6.7C14 5 14.7 5 18 5V1.5A22 22 0 0 0 15 1c-3.6 0-5.3 2.1-5.3 5.3V9H6v4h3.7v9Z"/></svg></a>
       <div class="language" hidden>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>
-        <select aria-label="Language · ಭಾಷೆ · భాష" id="language">
-          <option value="en" lang="en">English</option>
-          <option value="kn" lang="kn">ಕನ್ನಡ</option>
-          <option value="te" lang="te">తెలుగు</option>
-        </select>
+        <div id="language" role="group" aria-label="Language · ಭಾಷೆ · భాష · भाषा">
+          <button type="button" value="en" lang="en" aria-label="English" title="English" aria-pressed="true">EN</button>
+          <button type="button" value="kn" lang="kn" aria-label="ಕನ್ನಡ" title="ಕನ್ನಡ" aria-pressed="false">ಕ</button>
+          <button type="button" value="te" lang="te" aria-label="తెలుగు" title="తెలుగు" aria-pressed="false">తె</button>
+          <button type="button" value="hi" lang="hi" aria-label="हिन्दी" title="हिन्दी" aria-pressed="false">हि</button>
+        </div>
         <span role="status" id="language-status"></span>
       </div>
     </div>
@@ -115,6 +116,7 @@
             <button type="button" lang="en" data-language="en">English</button>
             <button type="button" lang="kn" data-language="kn">ಕನ್ನಡ</button>
             <button type="button" lang="te" data-language="te">తెలుగు</button>
+            <button type="button" lang="hi" data-language="hi">हिन्दी</button>
           </div>
           <button type="button" class="invite-close" aria-label="Dismiss language choices"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
         </aside>

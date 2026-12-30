@@ -29,9 +29,17 @@ console.log('Photo captions, optimized assets and public discovery checks passed
 
 const kannada = JSON.parse(read('public/languages/kn.json'));
 const telugu = JSON.parse(read('public/languages/te.json'));
-assert.deepEqual(Object.keys(kannada).sort(),Object.keys(telugu).sort());
-for (const [code,words,script] of [['kn',kannada,/\p{Script=Kannada}/u],['te',telugu,/\p{Script=Telugu}/u]]) {
-  assert.ok(home.includes('value="'+code+'"'));
+const hindi = JSON.parse(read('public/languages/hi.json'));
+const translations = [
+  ['kn',kannada,/\p{Script=Kannada}/u],
+  ['te',telugu,/\p{Script=Telugu}/u],
+  ['hi',hindi,/\p{Script=Devanagari}/u]
+];
+for (const [code,words,script] of translations) {
+  assert.deepEqual(Object.keys(words).sort(), Object.keys(kannada).sort());
+  for (const value of Object.values(words)) assert.match(value,script);
+  assert.ok(home.includes('<button type="button" value="'+code+'" lang="'+code+'"'));
+  assert.ok(read('public/site.js').includes("'"+code+"'"));
   assert.ok(Buffer.byteLength(JSON.stringify(words)) < 35000);
   for (const key of ['Home','Donate now','Volunteer with us','How can we help?','Request assistance','Contact us','View PDF']) {
     assert.match(words[key], script);
@@ -48,7 +56,7 @@ assert.ok(!read('editor.html').includes('id="language"'));
 console.log('Public homepage languages, translation coverage and size checks passed.');
 
 const publicData=runInNewContext(read('public/content.js')+';content');
-for (const [code,words] of [['kn',kannada],['te',telugu]]) {
+for (const [code,words] of translations) {
   assert.ok(home.includes('data-language="'+code+'"'));
   assert.ok(words['Read original English'] && words['Read translation']);
   for (const entry of publicData.quotes) {
